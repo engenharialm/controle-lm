@@ -558,6 +558,7 @@ try { if (localStorage.getItem("ctrlTema") === "escuro") { document.getElementBy
     <button data-view="porobra">Por Obra</button>
     <button data-view="importacoes">Importações</button>
     <button data-view="cruzamento">Cruzamento Folha x Efetivo</button>
+    <button data-view="clt">Conferência CLT</button>
   </nav>
 
   <main>
@@ -643,6 +644,39 @@ try { if (localStorage.getItem("ctrlTema") === "escuro") { document.getElementBy
       </div>
     </section>
 
+    <!-- CONFERÊNCIA CLT x EFETIVO: todo CLT da folha precisa estar no efetivo -->
+    <section class="view" id="view-clt">
+      <div class="section-title">Conferência CLT x Efetivo
+        <span style="display:flex;gap:8px;">
+          <input type="file" id="file-input-clt" accept=".xlsx,.xls" style="display:none;">
+          <button class="btn btn-accent btn-sm" id="btn-import-clt">1. Importar folha CLT e conferir</button>
+          <input type="file" id="file-input-folhalm-clt" accept=".xlsx,.xls" style="display:none;">
+          <button class="btn btn-ghost btn-sm" id="btn-import-folhalm-clt" title="Planilha FOLHA DA LM, com a coluna STATUS (ATIVO, AVISO, AFASTADO, PROCESSO JURÍDICO...)">2. Importar FOLHA DA LM (situação)</button>
+        </span>
+      </div>
+      <div class="panel" style="padding:12px 16px;margin-bottom:14px;font-size:13px;">
+        Confere se cada pessoa da folha dos CLTs está no efetivo (em qualquer obra).
+        Quem <strong>não estiver</strong> aparece destacado em amarelo: escolha a obra e clique em <strong>Colocar na obra</strong>.
+        Nada é alterado até você clicar.<br>
+        Importando também a <strong>FOLHA DA LM</strong>, a conferência mostra a situação de cada um (aviso, afastado, processo jurídico...):
+        quem está fora da obra por isso fica <span style="background:#FFD8A8;padding:0 5px;border-radius:3px;">em laranja</span>, separado de quem falta de verdade.
+        <div id="clt-folhalm-info" style="margin-top:6px;color:var(--text-mut,#666);"></div>
+      </div>
+      <div class="panel" id="clt-panel" style="display:none;padding:16px 18px;">
+        <div id="clt-resumo" style="margin-bottom:12px;font-size:14px;"></div>
+        <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:12px;">
+          <label style="font-size:13px;display:flex;gap:6px;align-items:center;"><input type="checkbox" id="clt-mostrar-todos"> Mostrar também quem já está no efetivo</label>
+          <button class="btn btn-accent btn-sm" id="btn-clt-adicionar-sel" style="margin-left:auto;">Colocar selecionados nas obras escolhidas</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th style="width:34px;"><input type="checkbox" id="clt-sel-todos" title="Selecionar todos que faltam"></th><th>Nome</th><th>Função</th><th>Empresa</th><th>Setor na folha CLT</th><th>Situação</th><th>Nomes parecidos no efetivo</th><th>Obra para colocar</th><th></th></tr></thead>
+            <tbody id="clt-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
     <!-- CRUZAMENTO FOLHA (RH) x EFETIVO -->
     <section class="view" id="view-cruzamento">
       <div class="panel" style="padding:14px 18px;margin-bottom:18px;border:1px solid #E8B4B4;background:#FDF2F2;">
@@ -697,6 +731,7 @@ try { if (localStorage.getItem("ctrlTema") === "escuro") { document.getElementBy
       <button data-eview="quadro" class="active">Quadro</button>
       <button data-eview="lista">Lista Mestre</button>
       <button data-eview="manutencao">Manutenção</button>
+      <button data-eview="frota">Frota LM</button>
     </nav>
 
     <div class="equip-toolbar" id="equip-shared-toolbar">
@@ -755,6 +790,34 @@ try { if (localStorage.getItem("ctrlTema") === "escuro") { document.getElementBy
 
         <div class="section-title" style="margin-top:24px;">Em manutenção</div>
         <div id="equip-manut-emmanut" class="kanban" style="grid-template-columns:repeat(auto-fill,minmax(280px,1fr));"></div>
+      </main>
+    </section>
+
+    <!-- FROTA LM: lista fixa da frota própria (vem de uma planilha). A localização é copiada do Quadro pela placa. -->
+    <section class="eview" id="equip-view-frota">
+      <main style="padding:16px 28px 60px;width:100%;margin:0 auto;">
+        <div class="section-title">Frota LM
+          <span style="display:flex;gap:8px;">
+            <input type="file" id="file-input-frota" accept=".xlsx,.xls,.csv" style="display:none;">
+            <button class="btn btn-accent btn-sm" id="btn-import-frota">Importar planilha da frota</button>
+          </span>
+        </div>
+        <div class="panel" style="padding:12px 16px;margin-bottom:14px;font-size:13px;">
+          Lista <strong>fixa</strong> da frota da LM: não muda com a planilha semanal nem com as movimentações — só quando você importar uma nova planilha da frota.
+          A coluna <strong>Localização no Quadro</strong> é copiada do Quadro/Lista Mestre comparando a <strong>placa</strong> (ou TAG/chassi).
+          <div id="frota-info" style="margin-top:6px;color:var(--text-mut,#666);"></div>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:10px;">
+          <input type="search" id="frota-busca" placeholder="Buscar placa, tipo, modelo, obra..." style="min-width:260px;">
+          <label style="font-size:13px;display:flex;gap:6px;align-items:center;"><input type="checkbox" id="frota-so-sem"> Só os que não achei no Quadro</label>
+          <span id="frota-resumo" style="font-size:13px;margin-left:auto;"></span>
+        </div>
+        <div class="panel table-wrap">
+          <table>
+            <thead id="frota-head"></thead>
+            <tbody id="frota-body"></tbody>
+          </table>
+        </div>
       </main>
     </section>
 
@@ -941,6 +1004,7 @@ try { if (localStorage.getItem("ctrlTema") === "escuro") { document.getElementBy
           <label>Status</label>
           <select id="w-status">
             <option>ATIVO</option>
+            <option>AVISO</option>
             <option>FÉRIAS</option>
             <option>AFASTADO</option>
             <option>ATESTADO</option>
@@ -1305,14 +1369,14 @@ function requireUnlock() {
   return false;
 }
 
-const STATUS_LABELS = ["ATIVO","FÉRIAS","AFASTADO","ATESTADO","DIÁRIA","MOBILIZADO","ABANDONO DE EMPREGO","DEMITIDO","OUTRO"];
+const STATUS_LABELS = ["ATIVO","AVISO","FÉRIAS","AFASTADO","ATESTADO","DIÁRIA","MOBILIZADO","ABANDONO DE EMPREGO","DEMITIDO","OUTRO"];
 const CLASSIF_LABELS = ["FOLHA E EFETIVO","FOLHA DIFERENTE","APENAS FOLHA","APENAS EFETIVO","PJ / TERCERIZADO"];
 const CLASSIF_COLORS = {
   "FOLHA E EFETIVO": "#FFFFFF",
   "FOLHA DIFERENTE": "#D9EAD3",
   "APENAS FOLHA": "#FFE699",
   "APENAS EFETIVO": "#FCD5B4",
-  "PJ / TERCERIZADO": "#BDD7EE"
+  "PJ / TERCERIZADO": "#FFFFFF" // era azul (#BDD7EE); branco a pedido (teste 11/12/2026)
 };
 
 /* -------------------------------------------------------------------------
@@ -1968,10 +2032,16 @@ async function getCruzamentoResumo() {
   if (useFirebase) {
     return withTimeout(async () => {
       const snap = await fs.getDoc(fs.doc(db, "config", "cruzamentoResumo"));
-      return snap.exists() ? (snap.data().linhas || []) : [];
+      return revisarResumoCruzamento(snap.exists() ? (snap.data().linhas || []) : []);
     });
   }
-  return JSON.parse(localStorage.getItem(LS_KEY_CRUZ_RESUMO) || "[]");
+  return revisarResumoCruzamento(JSON.parse(localStorage.getItem(LS_KEY_CRUZ_RESUMO) || "[]"));
+}
+
+// O resumo salvo guarda a classificação calculada na época. Reaplica a comparação de obras atual
+// em quem ficou como "folha diferente", pra correções da regra valerem sem reimportar a folha.
+function revisarResumoCruzamento(linhas) {
+  return linhas.map(l => (l.c === "FOLHA DIFERENTE" && l.e && l.f && obrasMatch(l.e, l.f)) ? { ...l, c: "FOLHA E EFETIVO" } : l);
 }
 
 async function setCruzamentoResumo(linhas) {
@@ -2033,6 +2103,7 @@ async function reload() {
     STATE = lsRead(LS_KEY, "colaboradores");
   }
   renderAll();
+  try { if (CLT_REGISTROS) renderConferenciaClt(); } catch (e) { /* conferência CLT ainda não iniciada */ }
   carregarDocs(DS_MO).then(renderConsolidado).catch(e => console.warn("Documentos dos colaboradores:", e));
   if (pendingFolhaRegistros) {
     try { renderCruzamento(computeCruzamento(pendingFolhaRegistros, folhaObraMap)); } catch (e) { console.warn("Não consegui atualizar o cruzamento:", e); }
@@ -2640,6 +2711,10 @@ function switchEquipSubView(view) {
   equipSubView = view;
   document.querySelectorAll('#equip-body nav.tabs button').forEach(b => b.classList.toggle("active", b.dataset.eview === view));
   document.querySelectorAll('#equip-body .eview').forEach(v => v.classList.toggle("active", v.id === "equip-view-" + view));
+  // os filtros do Quadro não valem para a Frota LM (ela tem a própria busca): esconde para não confundir
+  ["equip-shared-toolbar", "equip-situacao-pills", "equip-categoria-pills"].forEach(id => {
+    const el = document.getElementById(id); if (el) el.style.display = view === "frota" ? "none" : "";
+  });
   if (equipLoaded) renderEquipAll();
 }
 document.querySelectorAll('#equip-body nav.tabs button').forEach(btn => {
@@ -2651,6 +2726,7 @@ function renderEquipAll() {
   renderEquipKanban();
   renderEquipListaMestre();
   renderEquipManutencaoView();
+  renderFrotaLm();
   if (currentModule === "relatorios" && relatoriosSubView === "equipamentos") renderEquipRelatorio();
 }
 
@@ -2663,7 +2739,7 @@ function renderEquipManutencaoView() {
   const cardHtml = (w, showPrazoStatus) => `
     <div class="kanban-card" data-id="${w.id}">
       <div style="display:flex;justify-content:space-between;gap:6px;">
-        <div class="kc-tipo">${w.temFoto ? "📷 " : ""}${escapeHtml(w.tipo)}</div>
+        <div class="kc-tipo">${iconeEquip(w.tipo)}${w.temFoto ? "📷 " : ""}${escapeHtml(w.tipo)}</div>
       </div>
       <div class="kc-marca">${escapeHtml([w.marca, w.modelo].filter(Boolean).join(" ")) || "—"}</div>
       <div class="kc-meta">
@@ -2825,7 +2901,7 @@ function renderEquipKanban() {
           ${items.map(w => `
             <div class="kanban-card" draggable="true" data-id="${w.id}">
               <div style="display:flex;justify-content:space-between;gap:6px;">
-                <div class="kc-tipo">${w.temFoto ? "📷 " : ""}${escapeHtml(w.tipo)}</div>
+                <div class="kc-tipo">${iconeEquip(w.tipo)}${w.temFoto ? "📷 " : ""}${escapeHtml(w.tipo)}</div>
                 <button class="icon-btn del" data-del="${w.id}" title="Excluir" style="width:20px;height:20px;flex-shrink:0;">✕</button>
               </div>
               <div class="kc-marca">${escapeHtml([w.marca, w.modelo].filter(Boolean).join(" ")) || "—"}</div>
@@ -3028,9 +3104,163 @@ async function sincronizarMestre() {
   await gravarMestre(patches);
 }
 
+/* ---------- SÍMBOLO DE CADA TIPO DE EQUIPAMENTO (planilha simbolos.xlsx → pasta simbolos/) ---------- */
+const SIMBOLOS_EQUIP = {
+  "CAMINHAO BASCULANTE": "caminhao-basculante", "CAMINHAO BASCULANTE CASINHA": "caminhao-basculante-casinha",
+  "CAMINHAO MUNK": "caminhao-munk", "CAMINHAO PIPA": "caminhao-pipa", "CAMINHAO COMBOIO": "caminhao-comboio",
+  "CAMINHAO DE APOIO": "caminhao-de-apoio", "CAMINHAO CARROCERIA": "caminhao-carroceria", "CAMINHAO BETONEIRA": "caminhao-betoneira",
+  "CAMINHAO PRANCHA": "caminhao-prancha", "CAMINHAO VIGA": "caminhao-viga", "CARRO / VEICULO LEVE": "carro-veiculo-leve",
+  "MOTONIVELADORA": "motoniveladora", "ESCAVADEIRA": "escavadeira", "RETROESCAVADEIRA": "retroescavadeira",
+  "PA CARREGADEIRA": "pa-carregadeira", "TRATOR DE ESTEIRA": "trator-de-esteira", "TRATOR AGRICOLA + GRADE": "trator-agricola-grade",
+  "MINICARREGADEIRA": "minicarregadeira", "GRADE": "grade", "ESPREAD": "espread", "ROLO CHAPA": "rolo-chapa", "PRANCHA": "prancha",
+  "ROLO PNEUS": "rolo-pneus", "ROLO PATA": "rolo-pata", "ONIBUS": "onibus", "VIBROACABADORA": "vibroacabadora",
+  "ESPARGIDOR": "espargidor", "FRESADORA": "fresadora", "USINA": "usina", "GERADOR": "gerador", "EMPILHADEIRA": "empilhadeira",
+  "ROLO COMPACTADOR": "rolo-chapa", // mesmo desenho do rolo chapa (planilha de símbolos)
+  // outros nomes que aparecem nas planilhas
+  "CAMINHAO CACAMBA": "caminhao-basculante", "BASCULANTE": "caminhao-basculante", "CASINHA": "caminhao-basculante-casinha",
+  "VEICULO LEVE": "carro-veiculo-leve", "CARRO": "carro-veiculo-leve", "RETROESCVADEIRA": "retroescavadeira",
+  "CAMINHAO ESPARGIDOR": "espargidor", "CAMINHAO COMBIO": "caminhao-comboio", "GRUPO GERADOR": "gerador",
+  "PIPA": "caminhao-pipa", "COMBOIO": "caminhao-comboio", "MUNK": "caminhao-munk", "BETONEIRA": "caminhao-betoneira",
+  "ROLO MISTO": "rolo-pneus", "PICKUP": "carro-veiculo-leve", "CAMIONETE": "carro-veiculo-leve",
+};
+const SIMBOLOS_CHAVES = Object.keys(SIMBOLOS_EQUIP).sort((a, b) => b.length - a.length); // mais específica primeiro
+function simboloEquipArquivo(tipo) {
+  const t = normNome(tipo).replace(/\s+/g, " ");
+  if (!t) return "";
+  if (SIMBOLOS_EQUIP[t]) return SIMBOLOS_EQUIP[t];
+  const k = SIMBOLOS_CHAVES.find(c => new RegExp(`(^|[^A-Z])${c.replace(/[.*+?^${}()|[\]\\\/]/g, "\\$&")}([^A-Z]|$)`).test(t));
+  return k ? SIMBOLOS_EQUIP[k] : "";
+}
+// <img> do símbolo (vazio se o tipo não tiver símbolo). Fundo branco para os desenhos pretos aparecerem no tema escuro.
+// absoluto = endereço completo (o relatório abre numa janela nova, onde "simbolos/..." não acharia o arquivo)
+function iconeEquip(tipo, px = 28, absoluto = false) {
+  const arq = simboloEquipArquivo(tipo);
+  const src = absoluto ? new URL(`simbolos/${arq}.png`, location.href).href : `simbolos/${arq}.png`;
+  // no relatório não pode ser "lazy": a impressão sairia sem as imagens que estão mais abaixo na página
+  return arq ? `<img src="${src}" alt="" title="${escapeHtml(tipo || "")}" loading="${absoluto ? "eager" : "lazy"}"
+    style="height:${px}px;width:${Math.round(px * 1.6)}px;object-fit:contain;vertical-align:middle;background:#fff;border-radius:4px;padding:1px;margin-right:6px;">` : "";
+}
+
 function mestreAlocacao(m) {
   return m.alocId ? EQUIP_STATE.equipamentos.find(a => a.id === m.alocId) || null : null;
 }
+
+/* ---------- FROTA LM (lista fixa, importada de planilha) ----------
+   Guarda a planilha como veio (colunas e linhas). A localização é copiada do Quadro / Lista Mestre
+   comparando a placa (sem traço/espaço; também procura em TAG, chassi e no texto de modelo). */
+const LS_KEY_FROTA = "consolidadoFrotaLm";
+let FROTA = null; // { arquivo, importadoEm, colunas: [...], iPlaca, linhas: [[...]] }
+let frotaCarregada = false;
+async function getFrotaLm() {
+  if (useFirebase) {
+    return withTimeout(async () => {
+      const snap = await fs.getDoc(fs.doc(db, "config", "frotaLm"));
+      return snap.exists() ? snap.data() : null;
+    });
+  }
+  return JSON.parse(localStorage.getItem(LS_KEY_FROTA) || "null");
+}
+async function setFrotaLm(frota) {
+  if (useFirebase) return withTimeout(() => fs.setDoc(fs.doc(db, "config", "frotaLm"), frota));
+  localStorage.setItem(LS_KEY_FROTA, JSON.stringify(frota));
+}
+const normPlaca = s => stripAccents(String(s || "")).toUpperCase().replace(/[^A-Z0-9]/g, "");
+
+// Onde a placa está no Quadro: equipamento alocado (obra + situação) ou só na Lista Mestre (última obra).
+function localizarPlacaNoQuadro(placa) {
+  const p = normPlaca(placa);
+  if (p.length < 5) return null;
+  const bate = obj => ["placa", "tag", "chassis"].some(k => normPlaca(obj[k]) === p)
+    || (p.length >= 7 && ["modelo", "marca", "tipo", "obs"].some(k => normPlaca(obj[k]).includes(p)));
+  const aloc = EQUIP_STATE.equipamentos.find(bate);
+  if (aloc) return { obra: aloc.obra || "SEM OBRA", situacao: aloc.situacao || "", tipo: aloc.tipo || "", equip: [aloc.tipo, aloc.marca, aloc.modelo].filter(Boolean).join(" "), onde: "Quadro" };
+  const m = MESTRE.find(bate);
+  if (m) {
+    const a = mestreAlocacao(m);
+    if (a) return { obra: a.obra || "SEM OBRA", situacao: a.situacao || "", tipo: m.tipo || "", equip: [m.tipo, m.marca, m.modelo].filter(Boolean).join(" "), onde: "Quadro" };
+    return { obra: m.ultimaObra ? `fora das obras (última: ${m.ultimaObra})` : "fora das obras", situacao: m.ultimaSituacao || "", tipo: m.tipo || "", equip: [m.tipo, m.marca, m.modelo].filter(Boolean).join(" "), onde: "Lista Mestre" };
+  }
+  return null;
+}
+
+// Lê a planilha da frota: a linha de cabeçalho é a primeira que tem uma coluna "PLACA".
+function parsePlanilhaFrota(rows) {
+  for (let i = 0; i < Math.min(rows.length, 30); i++) {
+    const up = (rows[i] || []).map(c => normNome(formatCell(c)));
+    const iPlaca = up.findIndex(c => /\bPLACA\b/.test(c)); // "PLACA", "TAG/PLACA", "PLACA / TAG"...
+    if (iPlaca < 0) continue;
+    // só as colunas com título (quadros de resumo ao lado, sem título, ficam de fora)
+    const usadas = up.map((c, j) => c ? j : -1).filter(j => j >= 0);
+    const colunas = usadas.map(j => formatCell(rows[i][j]).trim());
+    // linha de veículo = tem placa ou algo nas colunas antes da placa (tipo, marca...); linhas de total/resumo não
+    const ehVeiculo = r => [...usadas.filter(j => j <= iPlaca)].some(j => formatCell(r[j]).trim());
+    const linhas = rows.slice(i + 1)
+      .filter(r => r && ehVeiculo(r))
+      .map(r => usadas.map(j => formatCell(r[j]).trim()));
+    return { colunas, iPlaca: usadas.indexOf(iPlaca), linhas };
+  }
+  return null;
+}
+
+async function carregarFrota() {
+  if (frotaCarregada) return;
+  frotaCarregada = true;
+  try { FROTA = await getFrotaLm(); } catch (e) { console.warn("Frota LM:", e); FROTA = null; }
+  renderFrotaLm();
+}
+
+function renderFrotaLm() {
+  if (!document.getElementById("frota-body")) return;
+  if (!frotaCarregada) { carregarFrota(); return; }
+  const info = document.getElementById("frota-info");
+  if (!FROTA || !FROTA.linhas?.length) {
+    info.textContent = "Nenhuma planilha da frota importada ainda.";
+    document.getElementById("frota-head").innerHTML = "";
+    document.getElementById("frota-body").innerHTML = `<tr><td class="empty-state">Importe a planilha da frota (precisa ter uma coluna PLACA).</td></tr>`;
+    document.getElementById("frota-resumo").textContent = "";
+    return;
+  }
+  info.innerHTML = `Planilha em uso: <strong>${escapeHtml(FROTA.arquivo)}</strong> · importada em ${new Date(FROTA.importadoEm).toLocaleString("pt-BR")}`;
+  const busca = normNome(document.getElementById("frota-busca").value);
+  const soSem = document.getElementById("frota-so-sem").checked;
+  const linhas = FROTA.linhas.map(cel => ({ cel, loc: localizarPlacaNoQuadro(cel[FROTA.iPlaca]) }));
+  const achados = linhas.filter(l => l.loc).length;
+  const visiveis = linhas.filter(l => (!soSem || !l.loc) &&
+    (!busca || normNome([...l.cel, l.loc?.obra, l.loc?.situacao].join(" ")).includes(busca)));
+  document.getElementById("frota-resumo").innerHTML =
+    `<strong>${linhas.length}</strong> na frota · <span style="color:#15803D;"><strong>${achados}</strong> achados no Quadro</span>` +
+    (linhas.length - achados ? ` · <span style="background:#FFF59D;padding:1px 6px;border-radius:4px;"><strong>${linhas.length - achados}</strong> sem correspondência</span>` : "");
+  document.getElementById("frota-head").innerHTML = `<tr>${FROTA.colunas.map(c => `<th>${escapeHtml(c)}</th>`).join("")}<th>Localização no Quadro</th><th>Situação</th></tr>`;
+  document.getElementById("frota-body").innerHTML = visiveis.map(({ cel, loc }) => `
+    <tr${loc ? "" : ` style="background:#FFF59D;color:#111;"`}>
+      ${cel.map((v, j) => `<td>${j === 0 ? iconeEquip((loc && loc.tipo) || v) : ""}${j === FROTA.iPlaca ? `<strong>${escapeHtml(v)}</strong>` : escapeHtml(v)}</td>`).join("")}
+      <td>${loc ? `<span class="obra-tag">${escapeHtml(loc.obra)}</span><div class="muted" style="font-size:.68rem;">${escapeHtml(loc.equip)}</div>` : `<span style="font-size:12px;">placa não encontrada no Quadro</span>`}</td>
+      <td>${loc && loc.situacao ? escapeHtml(loc.situacao) : ""}</td>
+    </tr>`).join("") || `<tr><td colspan="${FROTA.colunas.length + 2}" class="empty-state">Nada encontrado.</td></tr>`;
+}
+
+document.getElementById("btn-import-frota").addEventListener("click", () => { if (requireUnlock()) document.getElementById("file-input-frota").click(); });
+document.getElementById("file-input-frota").addEventListener("change", async (e) => {
+  const file = e.target.files[0];
+  e.target.value = "";
+  if (!file) return;
+  try {
+    const wb = XLSX.read(await file.arrayBuffer(), { type: "array" });
+    const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: "", raw: false });
+    const lida = parsePlanilhaFrota(rows);
+    if (!lida || !lida.linhas.length) { toast("Não encontrei a coluna PLACA na planilha da frota.", true); return; }
+    if (FROTA && FROTA.linhas?.length && !confirm(`Trocar a frota atual (${FROTA.linhas.length} itens) pela planilha "${file.name}" (${lida.linhas.length} itens)?`)) return;
+    FROTA = { arquivo: file.name, importadoEm: Date.now(), ...lida };
+    await setFrotaLm(FROTA);
+    renderFrotaLm();
+    toast(`Frota LM importada: ${lida.linhas.length} item(ns).`);
+  } catch (err) {
+    console.error(err);
+    toast("Erro ao ler a planilha da frota: " + err.message, true);
+  }
+});
+document.getElementById("frota-busca").addEventListener("input", renderFrotaLm);
+document.getElementById("frota-so-sem").addEventListener("change", renderFrotaLm);
 
 function renderEquipListaMestre() {
   const busca = document.getElementById("eq-busca").value.trim().toLowerCase();
@@ -3059,7 +3289,7 @@ function renderEquipListaMestre() {
   const data = (ts) => ts ? new Date(ts).toLocaleDateString("pt-BR") : "";
   const rows = linhas.map(({ m, a, w }) => `
     <tr>
-      <td data-label="Equipamento"><strong>${a?.temFoto ? "📷 " : ""}${escapeHtml(w.tipo || "—")}</strong>${(n => n ? ` <span class="muted" style="font-size:.7rem;cursor:pointer;" title="Ver contrato e medições" data-mestre-edit="${m.id}" data-mestre-docs="1">📎 ${n}</span>` : "")(DS_EQ.itens.filter(d => d.mestreId === m.id).length)}<div class="muted" style="font-size:.72rem;">${escapeHtml([w.marca, w.modelo].filter(Boolean).join(" ")) || "—"}</div></td>
+      <td data-label="Equipamento">${iconeEquip(w.tipo)}<strong>${a?.temFoto ? "📷 " : ""}${escapeHtml(w.tipo || "—")}</strong>${(n => n ? ` <span class="muted" style="font-size:.7rem;cursor:pointer;" title="Ver contrato e medições" data-mestre-edit="${m.id}" data-mestre-docs="1">📎 ${n}</span>` : "")(DS_EQ.itens.filter(d => d.mestreId === m.id).length)}<div class="muted" style="font-size:.72rem;">${escapeHtml([w.marca, w.modelo].filter(Boolean).join(" ")) || "—"}</div></td>
       <td data-label="Código" class="muted">${escapeHtml(idValido(w.tag) ? w.tag : idValido(w.placa) ? w.placa : idValido(w.chassis) ? w.chassis : "—")}</td>
       <td data-label="Categoria" class="muted">${escapeHtml(inferCategoriaEquip(w.tipo))}</td>
       <td data-label="Status">${a ? `<span class="badge ${equipStatusClass(a.situacao)}">${escapeHtml(a.situacao || "—")}</span>` : `<span class="badge st-outro">FORA DAS OBRAS</span>`}</td>
@@ -3538,22 +3768,33 @@ document.getElementById("btn-export-relatorio").addEventListener("click", async 
   }
 });
 
+// Placa e proprietário/locador do equipamento para os relatórios (PDF e Excel):
+// o que está no equipamento; se vazio, o da Lista Mestre ligada a ele (placa cai para a TAG se não houver).
+function placaEquipRel(w) {
+  const m = MESTRE.find(x => x.alocId === w.id);
+  return w.placa || (m && m.placa) || w.tag || (m && m.tag) || "";
+}
+function proprietarioEquipRel(w) {
+  const m = MESTRE.find(x => x.alocId === w.id);
+  return (w.proprietario || (m && m.proprietario) || "").trim();
+}
+
 // Excel do relatório de equipamentos, com o mesmo layout do PDF (cabeçalho, grupos por obra, totais e resumo por tipo).
 async function exportRelatorioEquipamentosExcel() {
   if (typeof ExcelJS === "undefined") throw new Error("Biblioteca de Excel não carregou. Verifique a internet e recarregue a página.");
   const { total, proprios, locados, contagem, obras, tipos, pct, proprioLabel } = buildEquipRelatorioData();
   const argb = hex => "FF" + hex;
-  const solid = hex => ({ type: "solid", pattern: "solid", fgColor: { argb: argb(hex) } });
+  const solid = hex => ({ type: "pattern", pattern: "solid", fgColor: { argb: argb(hex) } }); // ExcelJS: type "pattern" (com "solid" o Excel ignorava a cor)
   const thin = { style: "thin", color: { argb: "FF999999" } };
   const cellBorder = { top: thin, left: thin, bottom: thin, right: thin };
-  const NCOL = 7;
+  const NCOL = 9; // + Placa e Proprietário / Locador
 
   const wb = new ExcelJS.Workbook();
   const ws = wb.addWorksheet("Efetivo de Equipamentos", {
     views: [{ state: "frozen", ySplit: 5 }],
-    pageSetup: { paperSize: 9, orientation: "portrait", fitToPage: true, fitToWidth: 1, fitToHeight: 0, margins: { left: 0.4, right: 0.4, top: 0.4, bottom: 0.4, header: 0.2, footer: 0.2 } }
+    pageSetup: { paperSize: 9, orientation: "landscape", fitToPage: true, fitToWidth: 1, fitToHeight: 0, margins: { left: 0.4, right: 0.4, top: 0.4, bottom: 0.4, header: 0.2, footer: 0.2 } }
   });
-  [16, 26, 30, 18, 20, 14, 22].forEach((w, i) => { ws.getColumn(i + 1).width = w; });
+  [16, 32, 30, 18, 20, 14, 14, 28, 22].forEach((w, i) => { ws.getColumn(i + 1).width = w; });
 
   const mergeRow = (r) => ws.mergeCells(r, 1, r, NCOL);
   const hoje = new Date().toLocaleDateString("pt-BR");
@@ -3599,9 +3840,48 @@ async function exportRelatorioEquipamentosExcel() {
   await addLogo("logo-lm.png", 0, 0.08, 40);
   await addLogo("logo-pdca.png", NCOL - 1, 0.35, 40);
 
+  // símbolos dos equipamentos (os mesmos do PDF): cada arquivo entra uma vez no Excel e é reaproveitado
+  const SIMB_W = 29, SIMB_H = 18;
+  const simbIds = {};
+  const simboloId = async tipo => {
+    const arq = simboloEquipArquivo(tipo);
+    if (!arq) return null;
+    if (arq in simbIds) return simbIds[arq];
+    simbIds[arq] = null;
+    try {
+      const res = await fetch(new URL(`simbolos/${arq}.png`, location.href).href);
+      if (res.ok) {
+        const bmp = await createImageBitmap(await res.blob());
+        const canvas = document.createElement("canvas");
+        canvas.width = SIMB_W * 3; canvas.height = SIMB_H * 3;
+        const ctx = canvas.getContext("2d");
+        ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+        const k = Math.min(canvas.width / bmp.width, canvas.height / bmp.height);
+        const w = bmp.width * k, h = bmp.height * k;
+        ctx.drawImage(bmp, (canvas.width - w) / 2, (canvas.height - h) / 2, w, h);
+        const png = await new Promise(resolve => canvas.toBlob(resolve, "image/png"));
+        simbIds[arq] = wb.addImage({ buffer: await png.arrayBuffer(), extension: "png" });
+      }
+    } catch (e) { console.warn("Símbolo não incluído:", arq, e); }
+    return simbIds[arq];
+  };
+  // coloca o símbolo no começo da célula (linha r, coluna col) e afasta o texto para a direita
+  // (as linhas são montadas em forEach; os símbolos ficam numa fila e entram no fim, antes de salvar)
+  const simbolosPendentes = [];
+  const poeSimbolo = (r, col, tipo) => simbolosPendentes.push({ r, col, tipo });
+  const aplicaSimbolos = async () => {
+    for (const { r, col, tipo } of simbolosPendentes) {
+      const id = await simboloId(tipo);
+      if (id === null) continue;
+      ws.addImage(id, { tl: { col: col - 1 + 0.04, row: r - 1 + 0.08 }, ext: { width: SIMB_W, height: SIMB_H }, editAs: "oneCell" });
+      const c = ws.getCell(r, col);
+      c.alignment = { ...(c.alignment || {}), indent: 4 };
+    }
+  };
+
   // cabeçalho das colunas (linha 5)
   const headRow = ws.getRow(5);
-  ["Obra", "Tipo", "Operador", "Marca", "Modelo", "Locação", "Situação"].forEach((h, i) => {
+  ["Obra", "Tipo", "Operador", "Marca", "Modelo", "Placa", "Locação", "Proprietário / Locador", "Situação"].forEach((h, i) => {
     const c = headRow.getCell(i + 1);
     c.value = h.toUpperCase();
     c.font = { name: "Arial", size: 9.5, bold: true, color: { argb: "FFFFFFFF" } };
@@ -3621,16 +3901,17 @@ async function exportRelatorioEquipamentosExcel() {
     for (let c = 1; c <= NCOL; c++) { ws.getCell(r, c).fill = solid("DCEEF6"); ws.getCell(r, c).border = cellBorder; }
     r++;
     items.forEach(w => {
-      const vals = [w.obra || "", w.tipo || "", w.operador || "", w.marca || "", w.modelo || "", proprioLabel(w), w.situacao || ""];
+      const vals = [w.obra || "", w.tipo || "", w.operador || "", w.marca || "", w.modelo || "", placaEquipRel(w), proprioLabel(w), proprietarioEquipRel(w), w.situacao || ""];
       vals.forEach((v, i) => {
         const c = ws.getCell(r, i + 1);
         c.value = v;
-        c.font = { name: "Arial", size: 10 };
+        c.font = { name: "Arial", size: 10, bold: i === 5 }; // placa em negrito, como no PDF
         c.alignment = { vertical: "middle", wrapText: true };
         c.border = cellBorder;
       });
       const cor = situacaoCorHex(w.situacao);
-      if (cor) ws.getCell(r, 7).font = { name: "Arial", size: 10, bold: true, color: { argb: argb(cor) } };
+      if (cor) ws.getCell(r, NCOL).font = { name: "Arial", size: 10, bold: true, color: { argb: argb(cor) } };
+      poeSimbolo(r, 2, w.tipo);
       r++;
     });
     ws.mergeCells(r, 1, r, 2);
@@ -3672,6 +3953,7 @@ async function exportRelatorioEquipamentosExcel() {
       c.alignment = { horizontal: i < 2 ? "left" : "center", vertical: "middle" };
       c.border = cellBorder;
     });
+    poeSimbolo(r, 1, t.tipo);
     r++;
   });
   ws.mergeCells(r, 1, r, 2);
@@ -3683,6 +3965,8 @@ async function exportRelatorioEquipamentosExcel() {
     c.alignment = { horizontal: i < 2 ? "left" : "center", vertical: "middle" };
     c.border = cellBorder;
   });
+
+  await aplicaSimbolos();
 
   const buf = await wb.xlsx.writeBuffer();
   const url = URL.createObjectURL(new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
@@ -3696,8 +3980,190 @@ async function exportRelatorioEquipamentosExcel() {
   toast("Excel do relatório gerado.");
 }
 
-document.getElementById("btn-export-relatorio-mo").addEventListener("click", () => {
-  exportMaoDeObraExcel();
+// Excel do relatório de Mão de Obra, com o mesmo layout do PDF: cabeçalho, grupos por obra, cores da
+// classificação (folha x efetivo), status não-ativo em amarelo e totais. O quadro Folha x Efetivo vai numa 2ª aba.
+async function exportRelatorioMaoDeObraExcel() {
+  if (typeof ExcelJS === "undefined") throw new Error("Biblioteca de Excel não carregou. Verifique a internet e recarregue a página.");
+  const { obraKeys, pivot, byObra, listaObras } = await buildRelatorioMaoDeObraData();
+  const argb = hex => "FF" + String(hex || "").replace("#", "").toUpperCase();
+  const solid = hex => ({ type: "pattern", pattern: "solid", fgColor: { argb: argb(hex) } }); // ExcelJS: type "pattern" (com "solid" o Excel ignorava a cor)
+  const thin = { style: "thin", color: { argb: "FF999999" } };
+  const cellBorder = { top: thin, left: thin, bottom: thin, right: thin };
+  const NCOL = 6;
+  const statusFonte = s => {
+    const cls = statusClass(s);
+    if (cls === "st-ativo") return "0B83B2";
+    if (cls === "st-ferias" || cls === "st-mob") return "B45309";
+    if (cls === "st-saida" || cls === "st-afastado") return "DC2626";
+    return "111111";
+  };
+  const statusAlerta = s => !!(s || "").trim() && statusClass(s) !== "st-ativo" && s !== "SÓ NA FOLHA";
+
+  const wb = new ExcelJS.Workbook();
+  const ws = wb.addWorksheet("Efetivo de Mão de Obra", {
+    views: [{ state: "frozen", ySplit: 3 }],
+    pageSetup: { paperSize: 9, orientation: "portrait", fitToPage: true, fitToWidth: 1, fitToHeight: 0, margins: { left: 0.4, right: 0.4, top: 0.4, bottom: 0.4, header: 0.2, footer: 0.2 } }
+  });
+  [26, 38, 18, 16, 24, 36].forEach((w, i) => { ws.getColumn(i + 1).width = w; });
+  const mergeRow = r => ws.mergeCells(r, 1, r, NCOL);
+
+  // cabeçalho (linhas 1–2) com borda e logos
+  ws.getRow(1).height = 46;
+  mergeRow(1);
+  ws.getCell(1, 1).value = "EFETIVO DE MÃO DE OBRA CONSOLIDADO LM";
+  ws.getCell(1, 1).font = { name: "Arial", size: 15, bold: true };
+  ws.getCell(1, 1).alignment = { horizontal: "center", vertical: "middle" };
+  mergeRow(2);
+  ws.getCell(2, 1).value = `Gerado em ${new Date().toLocaleDateString("pt-BR")}`;
+  ws.getCell(2, 1).font = { name: "Arial", size: 9 };
+  ws.getCell(2, 1).alignment = { horizontal: "center" };
+  const medium = { style: "medium", color: { argb: "FF111111" } };
+  for (let r = 1; r <= 2; r++) for (let c = 1; c <= NCOL; c++)
+    ws.getCell(r, c).border = { top: r === 1 ? medium : undefined, bottom: r === 2 ? medium : undefined, left: c === 1 ? medium : undefined, right: c === NCOL ? medium : undefined };
+  const addLogo = async (file, col, offset, height) => {
+    try {
+      const res = await fetch(new URL(file, location.href).href);
+      if (!res.ok) return;
+      const bmp = await createImageBitmap(await res.blob());
+      const width = Math.round(height * bmp.width / bmp.height);
+      const canvas = document.createElement("canvas");
+      canvas.width = width * 2; canvas.height = height * 2;
+      canvas.getContext("2d").drawImage(bmp, 0, 0, canvas.width, canvas.height);
+      const small = await new Promise(resolve => canvas.toBlob(resolve, "image/png"));
+      const id = wb.addImage({ buffer: await small.arrayBuffer(), extension: "png" });
+      ws.addImage(id, { tl: { col: col + offset, row: 0.1 }, ext: { width, height } });
+    } catch (e) { console.warn("Logo não incluído:", file, e); }
+  };
+  await addLogo("logo-lm.png", 0, 0.08, 40);
+  await addLogo("logo-pdca.png", NCOL - 1, 0.55, 40);
+
+  // cabeçalho das colunas (linha 3)
+  const headRow = ws.getRow(3);
+  ["Função", "Nome", "Fornecedor", "Status", "Centro de custo", "Observação"].forEach((h, i) => {
+    const c = headRow.getCell(i + 1);
+    c.value = h.toUpperCase();
+    c.font = { name: "Arial", size: 9.5, bold: true, color: { argb: "FFFFFFFF" } };
+    c.fill = solid("0B83B2");
+    c.alignment = { horizontal: "left", vertical: "middle" };
+    c.border = cellBorder;
+  });
+  headRow.height = 22;
+
+  let r = 4;
+  listaObras.forEach(obra => {
+    const items = byObra[obra];
+    mergeRow(r);
+    ws.getCell(r, 1).value = obra;
+    ws.getCell(r, 1).font = { name: "Arial", size: 10, bold: true };
+    ws.getCell(r, 1).alignment = { horizontal: "center", vertical: "middle" };
+    for (let c = 1; c <= NCOL; c++) { ws.getCell(r, c).fill = solid("DCEEF6"); ws.getCell(r, c).border = cellBorder; }
+    r++;
+    items.forEach(w => {
+      const cl = w._classif;
+      const bg = CLASSIF_COLORS[cl] && cl !== "FOLHA E EFETIVO" ? CLASSIF_COLORS[cl] : "";
+      const status = (w.status || "") + (w._statusDaFolha ? (cl === "APENAS FOLHA" ? " (na folha · só na folha)" : " (na folha)") : "");
+      const obsPartes = [];
+      if (cl && cl !== "FOLHA E EFETIVO" && cl !== "APENAS FOLHA") obsPartes.push(cl);
+      if (w.obs) obsPartes.push(w.obs);
+      if (w._obsFolha && !(w.obs || "").includes(w._obsFolha)) obsPartes.push(w._obsFolha);
+      const vals = [w.funcao || "", w.nome || "", w.fornecedor || "", status, cl === "FOLHA E EFETIVO" ? "" : (w.centroCusto || ""), obsPartes.join(" · ")];
+      vals.forEach((v, i) => {
+        const c = ws.getCell(r, i + 1);
+        c.value = v;
+        c.font = { name: "Arial", size: 10 };
+        c.alignment = { vertical: "middle", wrapText: true };
+        c.border = cellBorder;
+        if (bg) c.fill = solid(bg);
+      });
+      const sc = ws.getCell(r, 4);
+      if (statusAlerta(w.status)) { sc.fill = solid("FFEB3B"); sc.font = { name: "Arial", size: 10, bold: true, color: { argb: "FF111111" } }; }
+      else if (w.status) sc.font = { name: "Arial", size: 10, bold: true, color: { argb: argb(statusFonte(w.status)) } };
+      r++;
+    });
+    const qtd = label => items.filter(w => w._classif === label).length;
+    const extras = [["FOLHA DIFERENTE", qtd("FOLHA DIFERENTE")], ["APENAS FOLHA", qtd("APENAS FOLHA")]].filter(([, n]) => n).map(([l, n]) => `${n} ${l.toLowerCase()}`);
+    ws.mergeCells(r, 1, r, NCOL - 1);
+    ws.getCell(r, 1).value = "TOTAL DE COLABORADORES" + (extras.length ? "   ·   " + extras.join("   ·   ") : "");
+    ws.getCell(r, NCOL).value = items.length;
+    for (let c = 1; c <= NCOL; c++) {
+      const cell = ws.getCell(r, c);
+      cell.font = { name: "Arial", size: 10, bold: true };
+      cell.fill = solid("EDEFF2");
+      cell.border = cellBorder;
+      cell.alignment = { horizontal: c === NCOL ? "center" : "left", vertical: "middle" };
+    }
+    r++;
+  });
+
+  // rodapé: última compatibilização com o RH
+  if (!dataCompatCarregada) await carregarDataCompat();
+  const dataCompat = dataCompatibilizacao ? dataCompatibilizacao.split("-").reverse().join("/") : "";
+  r++;
+  mergeRow(r);
+  ws.getCell(r, 1).value = (dataCompat ? `Última compatibilização com a relação do RH: ${dataCompat}` : "Data da última compatibilização não informada") + ` · Relatório gerado em ${new Date().toLocaleDateString("pt-BR")}`;
+  ws.getCell(r, 1).font = { name: "Arial", size: 9, italic: true };
+  ws.getCell(r, 1).alignment = { horizontal: "center" };
+
+  // 2ª aba: quadro Folha x Efetivo por obra (o mesmo do topo do PDF)
+  const wp = wb.addWorksheet("Folha x Efetivo");
+  const nomeCurto = o => o.replace(/^OBRA\s*-\s*/i, "");
+  const cab = ["Classificação", ...obraKeys.map(nomeCurto), "Total Geral"];
+  wp.getColumn(1).width = 22;
+  cab.forEach((h, i) => {
+    if (i > 0) wp.getColumn(i + 1).width = 12;
+    const c = wp.getCell(1, i + 1);
+    c.value = h.toUpperCase();
+    c.font = { name: "Arial", size: 9, bold: true, color: { argb: "FFFFFFFF" } };
+    c.fill = solid("0B83B2");
+    c.alignment = { horizontal: i ? "center" : "left", vertical: "middle", wrapText: true };
+    c.border = cellBorder;
+  });
+  wp.getRow(1).height = 30;
+  CLASSIF_LABELS.forEach((label, k) => {
+    const vals = obraKeys.map(o => pivot[label][o] || 0);
+    [label, ...vals, vals.reduce((a, b) => a + b, 0)].forEach((v, i) => {
+      const c = wp.getCell(k + 2, i + 1);
+      c.value = v;
+      c.font = { name: "Arial", size: 10, bold: i === 0 || i === cab.length - 1 };
+      c.alignment = { horizontal: i ? "center" : "left", vertical: "middle" };
+      c.border = cellBorder;
+      if (i === 0) c.fill = solid(CLASSIF_COLORS[label] || "EEEEEE");
+    });
+  });
+  const totRow = CLASSIF_LABELS.length + 2;
+  const totObra = obraKeys.map(o => CLASSIF_LABELS.reduce((s, l) => s + (pivot[l][o] || 0), 0));
+  ["TOTAL", ...totObra, totObra.reduce((a, b) => a + b, 0)].forEach((v, i) => {
+    const c = wp.getCell(totRow, i + 1);
+    c.value = v;
+    c.font = { name: "Arial", size: 10, bold: true };
+    c.fill = solid("D9D9D9");
+    c.alignment = { horizontal: i ? "center" : "left", vertical: "middle" };
+    c.border = cellBorder;
+  });
+
+  const buf = await wb.xlsx.writeBuffer();
+  const url = URL.createObjectURL(new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `relatorio-mao-de-obra-${new Date().toISOString().slice(0, 10)}.xlsx`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+  toast("Excel do relatório gerado.");
+}
+
+document.getElementById("btn-export-relatorio-mo").addEventListener("click", async () => {
+  const btn = document.getElementById("btn-export-relatorio-mo");
+  btn.disabled = true;
+  try {
+    await exportRelatorioMaoDeObraExcel();
+  } catch (err) {
+    console.error(err);
+    toast("Erro ao gerar o Excel do relatório: " + err.message, true);
+  } finally {
+    btn.disabled = false;
+  }
 });
 
 /* -------------------------------------------------------------------------
@@ -3749,24 +4215,28 @@ function gerarRelatorioPDF() {
   const { total, proprios, locados, contagem, obras, tipos, pct, proprioLabel } = buildEquipRelatorioData();
   const situColor = (s) => { const c = situacaoCorHex(s); return c ? `color:#${c};font-weight:700;` : ""; };
 
+  const placaDe = placaEquipRel, proprietarioDe = proprietarioEquipRel; // mesmas regras do Excel
+
   let tableRows = "";
   obras.forEach(({ obra, items, proprios: propriosObra, locados: locadosObra }) => {
-    tableRows += `<tr class="grp"><td colspan="7">${escapeHtml(obra)}</td></tr>`;
+    tableRows += `<tr class="grp"><td colspan="9">${escapeHtml(obra)}</td></tr>`;
     items.forEach(w => {
       tableRows += `<tr>
         <td>${escapeHtml(w.obra || "")}</td>
-        <td>${escapeHtml(w.tipo || "")}</td>
+        <td><span class="tipo-cel">${iconeEquip(w.tipo, 16, true)}<span>${escapeHtml(w.tipo || "")}</span></span></td>
         <td>${escapeHtml(w.operador || "")}</td>
         <td>${escapeHtml(w.marca || "")}</td>
         <td>${escapeHtml(w.modelo || "")}</td>
+        <td style="white-space:nowrap;font-weight:700;">${escapeHtml(placaDe(w))}</td>
         <td>${proprioLabel(w)}</td>
+        <td>${escapeHtml(proprietarioDe(w))}</td>
         <td style="${situColor(w.situacao)}">${escapeHtml(w.situacao || "")}</td>
       </tr>`;
     });
-    tableRows += `<tr class="tot"><td colspan="2"><strong>TOTAL ${escapeHtml(obra)}</strong></td><td><strong>${items.length}</strong></td><td><strong>Próprios:</strong></td><td><strong>${propriosObra}</strong></td><td><strong>Locados:</strong></td><td><strong>${locadosObra}</strong></td></tr>`;
+    tableRows += `<tr class="tot"><td colspan="2"><strong>TOTAL ${escapeHtml(obra)}</strong></td><td><strong>${items.length}</strong></td><td><strong>Próprios:</strong></td><td><strong>${propriosObra}</strong></td><td><strong>Locados:</strong></td><td colspan="3"><strong>${locadosObra}</strong></td></tr>`;
   });
 
-  const resumoRows = tipos.map(c => `<tr><td>${escapeHtml(c.tipo)}</td><td>${c.operacao || ""}</td><td>${c.disponivel || ""}</td><td>${c.requer || ""}</td><td>${c.manut || ""}</td><td><strong>${c.total}</strong></td></tr>`).join("");
+  const resumoRows = tipos.map(c => `<tr><td><span class="tipo-cel">${iconeEquip(c.tipo, 16, true)}<span>${escapeHtml(c.tipo)}</span></span></td><td>${c.operacao || ""}</td><td>${c.disponivel || ""}</td><td>${c.requer || ""}</td><td>${c.manut || ""}</td><td><strong>${c.total}</strong></td></tr>`).join("");
 
   const logoUrl = new URL("logo-lm.png", location.href).href;
   const logoPdcaUrl = new URL("logo-pdca.png", location.href).href;
@@ -3793,21 +4263,25 @@ function gerarRelatorioPDF() {
   tr.grp td{background:#DCEEF6;font-weight:800;text-align:center;}
   tr.tot td{background:#EDEFF2;}
   h2{font-size:13px;margin:16px 0 8px;}
+  .tipo-cel{display:flex;align-items:center;gap:4px;}
+  .tipo-cel > span{min-width:0;overflow-wrap:anywhere;}
+  .tipo-cel img{margin-right:0 !important;flex-shrink:0;border:1px solid #ddd;}
+  img{-webkit-print-color-adjust:exact;print-color-adjust:exact;}
   .no-print{margin-top:10px;}
   @media print{
     .no-print{display:none;}
-    @page{size:A4 portrait;margin:10mm;}
+    @page{size:A4 landscape;margin:8mm;} /* 9 colunas (placa e proprietário/locador): deitado para caber */
   }
 </style>
 </head>
 <body>
   <table>
     <colgroup>
-      <col style="width:12%"><col style="width:18%"><col style="width:21%">
-      <col style="width:12%"><col style="width:14%"><col style="width:11%"><col style="width:12%">
+      <col style="width:9%"><col style="width:15%"><col style="width:14%">
+      <col style="width:9%"><col style="width:11%"><col style="width:9%"><col style="width:8%"><col style="width:13%"><col style="width:12%">
     </colgroup>
     <thead>
-      <tr class="header-row"><th colspan="7">
+      <tr class="header-row"><th colspan="9">
         <div class="header">
           <div class="header-top">
             <img src="${logoUrl}" alt="LM">
@@ -3820,7 +4294,7 @@ function gerarRelatorioPDF() {
           </div>
         </div>
       </th></tr>
-      <tr class="colhead-row"><th>Obra</th><th>Tipo</th><th>Operador</th><th>Marca</th><th>Modelo</th><th>Locação</th><th>Situação</th></tr>
+      <tr class="colhead-row"><th>Obra</th><th>Tipo</th><th>Operador</th><th>Marca</th><th>Modelo</th><th>Placa</th><th>Locação</th><th style="white-space:normal;">Proprietário / Locador</th><th>Situação</th></tr>
     </thead>
     <tbody>${tableRows}</tbody>
   </table>
@@ -3838,7 +4312,11 @@ function gerarRelatorioPDF() {
   win.document.open();
   win.document.write(html);
   win.document.close();
-  setTimeout(() => { win.focus(); win.print(); }, 400);
+  // espera os símbolos e logos carregarem antes de abrir a impressão (no máximo 5 s)
+  const imgs = [...win.document.images].filter(i => !i.complete);
+  const prontas = Promise.all(imgs.map(i => new Promise(r => { i.onload = i.onerror = r; })));
+  Promise.race([prontas, new Promise(r => setTimeout(r, 5000))])
+    .then(() => setTimeout(() => { win.focus(); win.print(); }, 200));
 }
 
 document.getElementById("btn-relatorio-pdf").addEventListener("click", gerarRelatorioPDF);
@@ -3931,7 +4409,9 @@ function obsRelatorio(w, c) {
   return `<strong>${escapeHtml(c)}</strong>${obs ? " · " : ""}${obs}`;
 }
 
-async function gerarRelatorioMaoDeObraPDF() {
+// Dados do relatório de Mão de Obra, os mesmos para o PDF e para o Excel:
+// colaboradores agrupados por obra (com classificação, centro de custo e status da folha) + quem está só na folha.
+async function buildRelatorioMaoDeObraData() {
   if (cruzamentoResumo === null) { try { cruzamentoResumo = await getCruzamentoResumo(); } catch { cruzamentoResumo = []; } }
   const all = STATE.colaboradores;
   const { obraKeys, pivot } = buildFolhaEfetivoPivot();
@@ -3942,16 +4422,33 @@ async function gerarRelatorioMaoDeObraPDF() {
   if (resumo) resumo.forEach(l => { if (l.i) classPorId[l.i] = l.c; });
   const ccPorId = {};
   if (resumo) resumo.forEach(l => { if (l.i) ccPorId[l.i] = l.cc || ""; });
+  // status que a FOLHA dá para a pessoa (AVISO, AFASTADO, PROCESSO JURÍDICO...), guardado no último cruzamento
+  const statusFolhaPorId = {};
+  if (resumo) resumo.forEach(l => { if (l.i && l.s && l.s !== "ATIVO") statusFolhaPorId[l.i] = { s: l.s, o: l.o || "" }; });
   const classDe = w => (resumo && classPorId[w.id]) || (w.classificacao || "").toUpperCase();
 
   const byObra = {};
-  all.forEach(w => { (byObra[w.obra || "SEM OBRA"] ||= []).push({ ...w, _classif: classDe(w), centroCusto: ccPorId[w.id] || "" }); });
+  all.forEach(w => {
+    // efetivo diz ATIVO (ou nada) mas a folha diz AVISO/AFASTADO/...: vale o da folha, para aparecer destacado
+    const sf = statusFolhaPorId[w.id];
+    const usarFolha = sf && statusClass(w.status || "ATIVO") === "st-ativo";
+    (byObra[w.obra || "SEM OBRA"] ||= []).push({ ...w, _classif: classDe(w), centroCusto: ccPorId[w.id] || "",
+      ...(usarFolha ? { status: sf.s, _statusDaFolha: true, _obsFolha: sf.o } : {}) });
+  });
   // quem está só na folha não existe no efetivo, mas precisa aparecer no relatório (na obra da folha)
   if (resumo) resumo.filter(l => l.c === "APENAS FOLHA").forEach(l => {
     const obra = colunaDaObra(l.f, obraKeys, all);
-    (byObra[obra] ||= []).push({ nome: l.n, funcao: l.fu, fornecedor: l.em || "LM", status: "SÓ NA FOLHA", obs: "", centroCusto: l.cc || l.f || "", _classif: "APENAS FOLHA" });
+    const temStatus = l.s && l.s !== "ATIVO";
+    (byObra[obra] ||= []).push({ nome: l.n, funcao: l.fu, fornecedor: l.em || "LM", status: temStatus ? l.s : "SÓ NA FOLHA",
+      _statusDaFolha: !!temStatus, _obsFolha: l.o || "", obs: "", centroCusto: l.cc || l.f || "", _classif: "APENAS FOLHA" });
   });
   const listaObras = Object.keys(byObra).sort((a, b) => a.localeCompare(b));
+  Object.values(byObra).forEach(l => l.sort((a, b) => (a.funcao || "").localeCompare(b.funcao || "")));
+  return { obraKeys, pivot, byObra, listaObras };
+}
+
+async function gerarRelatorioMaoDeObraPDF() {
+  const { obraKeys, pivot, byObra, listaObras } = await buildRelatorioMaoDeObraData();
 
   const statusColor = (s) => {
     const cls = statusClass(s);
@@ -3960,6 +4457,9 @@ async function gerarRelatorioMaoDeObraPDF() {
     if (cls === "st-saida" || cls === "st-afastado") return "color:#DC2626;font-weight:700;";
     return "";
   };
+  // Fundo amarelo no status de quem não está ativo (afastado, aviso, férias, atestado...).
+  // "SÓ NA FOLHA" não entra: já tem a cor da classificação "apenas folha".
+  const statusAlerta = (s) => !!(s || "").trim() && statusClass(s) !== "st-ativo" && s !== "SÓ NA FOLHA";
 
   let tableRows = "";
   listaObras.forEach(obra => {
@@ -3972,9 +4472,9 @@ async function gerarRelatorioMaoDeObraPDF() {
         <td style="${bg}">${escapeHtml(w.funcao || "")}</td>
         <td style="${bg}">${escapeHtml(w.nome || "")}</td>
         <td style="${bg}">${escapeHtml(w.fornecedor || "")}</td>
-        <td style="${bg}${statusColor(w.status)}">${escapeHtml(w.status || "")}</td>
+        <td style="${bg}${statusColor(w.status)}${statusAlerta(w.status) ? "background:#FFEB3B;color:#111;" : ""}">${escapeHtml(w.status || "")}${w._statusDaFolha ? `<div style="font-size:8px;font-weight:400;">(na folha${c === "APENAS FOLHA" ? " · só na folha" : ""})</div>` : ""}</td>
         <td style="${bg}">${c === "FOLHA E EFETIVO" ? "" : escapeHtml(w.centroCusto || "")}</td>
-        <td style="${bg}">${obsRelatorio(w, c)}</td>
+        <td style="${bg}">${obsRelatorio(w, c)}${w._obsFolha && !(w.obs || "").includes(w._obsFolha) ? `${obsRelatorio(w, c) ? " · " : ""}${escapeHtml(w._obsFolha)}` : ""}</td>
       </tr>`;
     });
     const chip = (label, n) => n ? ` &nbsp; <span style="background:${CLASSIF_COLORS[label]};padding:1px 6px;"><strong>${n} ${label.toLowerCase()}</strong></span>` : "";
@@ -4096,9 +4596,46 @@ function obraTokens(s) {
 }
 // "OBRA - CONTAGEM" e "CONTAGEM" são a mesma obra
 function obraChave(s) { return normNome(s).replace(/^OBRA\s*-\s*/, ""); }
+/* PADRONIZAÇÃO DE NOMES DE OBRA
+   Nome do setor/centro de custo nas planilhas (folha CLT, relação do RH) -> nome padrão da obra.
+   Comparação sem acento, sem "LM -"/"OBRA -" no começo e sem zeros à esquerda ("AMG0930" = "AMG930").
+   Para incluir um nome novo, acrescente uma linha aqui. */
+const PADRAO_OBRAS = [
+  ["ADM ESTORIL",                              "ESCRITÓRIO BELO HORIZONTE"],
+  ["BR 116",                                   "OBRA - DNIT 116"],
+  ["CAPITAO CUSTODIO",                         "OBRA - FELIXLÂNDIA"],
+  ["ESCRITÓRIO SETE LAGOAS",                   "ESCRITÓRIO SEDE"],
+  ["LAVRAS",                                   "OBRA - DNIT 265"],
+  ["OBRA FELIXLANDIA AMG0930",                 "OBRA - SJB - AMG930"],
+  ["OBRA JANUÁRIA",                            "OBRA - JANUÁRIA"],
+  ["OBRA PREFEITURA MUNICIPAL DE OURO BRANCO", "OBRA - LAFAIETE"],
+  ["OBRA - OURO BRANCO",                       "OBRA - LAFAIETE"],
+  ["OBRA VINCI - VIA CRISTAIS",                "OBRA - VINCI 040"],
+  ["PREFEITURA CONSELHEIRO LAFAIETE",          "OBRA - LAFAIETE"],
+  ["SAE SETE LAGOAS",                          "OBRA - SETE LAGOAS"],
+  ["USINA TEOFILO OTONI",                      "USINA TEOFILO"],
+  ["TREVO USINA CONTAGEM",                     "USINA TREVO"],
+];
+let PADRAO_OBRAS_IDX = null;
+// Nome padrão da obra para um setor/centro de custo ("" se não estiver na tabela).
+function obraPadrao(nome) {
+  if (!PADRAO_OBRAS_IDX) PADRAO_OBRAS_IDX = Object.fromEntries(PADRAO_OBRAS.map(([de, para]) => [chaveCentro(de), para]));
+  return PADRAO_OBRAS_IDX[chaveCentro(nome)] || "";
+}
+
 function obrasMatch(a, b) {
+  if (obrasMatchNomes(a, b)) return true;
+  const pa = obraPadrao(a) || a, pb = obraPadrao(b) || b; // nomes diferentes da mesma obra (tabela PADRAO_OBRAS)
+  return (pa !== a || pb !== b) && obrasMatchNomes(pa, pb);
+}
+
+function obrasMatchNomes(a, b) {
   if (obraChave(a) && obraChave(a) === obraChave(b)) return true;
-  const numeros = s => (stripAccents(s || "").match(/\d+/g) || []);
+  // "ESCRITÓRIO" é ignorada na comparação por palavras (stopword), então "OBRA - ESCRITÓRIO" nunca batia com
+  // "ESCRITÓRIO SEDE" / "ESCRITÓRIO BELO HORIZONTE". Os dois lados sendo escritório = mesmo lugar.
+  const ehEscritorio = s => /\bESCRITORIO\b/.test(normNome(s));
+  if (ehEscritorio(a) && ehEscritorio(b)) return true;
+  const numeros = s => (stripAccents(s || "").match(/\d+/g) || []).map(n => String(parseInt(n, 10))); // "0930" = "930"
   const na = numeros(a), nb = numeros(b);
   if (na.length && nb.length && !na.some(n => nb.includes(n))) return false; // ex.: DNIT 116 x DNIT 265
   const ta = obraTokens(a), tb = obraTokens(b);
@@ -4106,7 +4643,8 @@ function obrasMatch(a, b) {
   return ta.some(t1 => tb.some(t2 => t1 === t2 || (t1.length >= 5 && t2.length >= 5 && (t1.startsWith(t2.slice(0, 5)) || t2.startsWith(t1.slice(0, 5))))));
 }
 
-function parseFolhaExcel(rows) {
+// opcoes.aceitarSemCodigo: aceita linha sem código e sem admissão quando tem STATUS preenchido (Conferência CLT)
+function parseFolhaExcel(rows, opcoes = {}) {
   const registros = [];
   let currentObra = "";
   let colIdx = {};
@@ -4129,6 +4667,7 @@ function parseFolhaExcel(rows) {
         else if (c.includes("FUNÇÃO") || c.includes("FUNCAO")) colIdx.funcao = idx;
         else if (c.includes("EMPRESA") || c.includes("FORNECEDOR")) colIdx.empresa = idx;
         else if (c.includes("OBSERVA")) colIdx.obs = idx;
+        else if (c === "STATUS" || c.includes("SITUA")) colIdx.status = idx; // AVISO, AFASTADO, PROCESSO JURÍDICO...
       });
       continue;
     }
@@ -4137,7 +4676,8 @@ function parseFolhaExcel(rows) {
     if (!nome || /^total\b/i.test(nome)) continue;
     const codigo = colIdx.codigo !== undefined ? formatCell(row[colIdx.codigo]) : "";
     const dataAdmRaw = colIdx.dataAdm !== undefined ? row[colIdx.dataAdm] : "";
-    if (!codigo && !formatCell(dataAdmRaw)) continue; // linha de rótulo/observação, não é colaborador
+    const temStatus = colIdx.status !== undefined && !!formatCell(row[colIdx.status]).trim();
+    if (!codigo && !formatCell(dataAdmRaw) && !(opcoes.aceitarSemCodigo && temStatus)) continue; // linha de rótulo/observação, não é colaborador
     const obraLinha = colIdx.obra !== undefined ? formatCell(row[colIdx.obra]).replace(/^OBRA\s*[-–—]\s*/i, "").trim() : "";
     registros.push({
       obra: obraLinha || currentObra, regional: colIdx.regional !== undefined ? formatCell(row[colIdx.regional]).trim() : "",
@@ -4145,7 +4685,48 @@ function parseFolhaExcel(rows) {
       admissao: excelSerialToDateStr(dataAdmRaw),
       funcao: colIdx.funcao !== undefined ? formatCell(row[colIdx.funcao]).trim() : "",
       empresa: colIdx.empresa !== undefined ? formatCell(row[colIdx.empresa]).trim() : "",
-      obs: colIdx.obs !== undefined ? formatCell(row[colIdx.obs]).trim() : ""
+      obs: colIdx.obs !== undefined ? formatCell(row[colIdx.obs]).trim() : "",
+      status: colIdx.status !== undefined ? formatCell(row[colIdx.status]).trim().toUpperCase() : ""
+    });
+  }
+  return registros;
+}
+
+// Folha dos CLTs (planilha "Dados Cadastrais"): uma linha por pessoa, com as colunas
+// [empresa sem título: LR/JR/LM] | Nome | CPF | admissão | Nome do setor | Descrição função.
+// O "setor" faz o papel do centro de custo da relação do RH.
+const EMPRESA_SIGLA_CLT = { LR: "LR CAÇAMBA", JR: "JR PRIME", LM: "LM" };
+function parseFolhaCLT(rows) {
+  const registros = [];
+  let col = null;
+  for (let i = 0; i < rows.length; i++) {
+    const row = rows[i] || [];
+    const up = row.map(c => normNome(formatCell(c)));
+    if (!col) {
+      const iNome = up.findIndex(c => c === "NOME" || c === "NOME DO COLABORADOR" || c === "NOME COMPLETO");
+      const iSetor = up.findIndex(c => c.includes("SETOR") || c.includes("CENTRO DE CUSTO") || c === "OBRA");
+      if (iNome < 0 || iSetor < 0) continue;
+      col = {
+        nome: iNome, obra: iSetor,
+        funcao: up.findIndex(c => c.includes("FUNCAO") || c.includes("CARGO")),
+        admissao: up.findIndex(c => c.includes("ADMISS")),
+        cpf: up.findIndex(c => c === "CPF"),
+        // empresa: coluna com título "EMPRESA", senão a primeira coluna sem título (onde vem LR/JR/LM)
+        empresa: up.findIndex(c => c.includes("EMPRESA")) >= 0 ? up.findIndex(c => c.includes("EMPRESA")) : up.findIndex(c => c === "")
+      };
+      continue;
+    }
+    const nome = formatCell(row[col.nome]).replace(/\s+/g, " ");
+    if (!nome || /^total\b/i.test(nome)) continue;
+    const sigla = col.empresa >= 0 ? formatCell(row[col.empresa]).toUpperCase() : "";
+    registros.push({
+      obra: col.obra >= 0 ? formatCell(row[col.obra]).replace(/\s+/g, " ") : "",
+      regional: "", nome, cod: "",
+      cpf: col.cpf >= 0 ? formatCell(row[col.cpf]) : "",
+      admissao: col.admissao >= 0 ? excelSerialToDateStr(row[col.admissao]) : "",
+      funcao: col.funcao >= 0 ? formatCell(row[col.funcao]) : "",
+      empresa: EMPRESA_SIGLA_CLT[sigla] || sigla,
+      obs: ""
     });
   }
   return registros;
@@ -4155,6 +4736,22 @@ function parseFolhaExcel(rows) {
 function isEmpresaGrupoLM(nome) {
   const s = (nome || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase().replace(/[^A-Z0-9]/g, "");
   return /^(LM(CONSTRUTORA.*)?|(LM)?(LRCACAMBAS?|JRPRIME).*)$/.test(s);
+}
+
+// Mesmo centro de custo escrito de jeitos diferentes nas planilhas:
+// "LM-OBRA FELIXLANDIA AMG0930" (relação do RH) = "OBRA FELIXLANDIA AMG0930" (folha CLT); "ASFALTO 01" = "ASFALTO 1".
+function chaveCentro(s) {
+  return normNome(s).replace(/^LM\s*-\s*/, "").replace(/^OBRA\b\s*-?\s*/, "").replace(/\b0+(\d)/g, "$1").replace(/[^A-Z0-9]+/g, " ").trim();
+}
+// Obra já atribuída a um centro de custo: pelo nome exato ou, se não tiver, pelo mesmo centro escrito de outro jeito.
+function centroMapeado(map, centro) {
+  if (!centro) return "";
+  const padrao = obraPadrao(centro); // a tabela de padronização vale antes das atribuições antigas
+  if (padrao) return padrao;
+  if (map[centro]) return map[centro];
+  const k = chaveCentro(centro);
+  const achado = Object.keys(map).find(c => map[c] && chaveCentro(c) === k);
+  return achado ? map[achado] : "";
 }
 
 let pendingCruzamento = null;
@@ -4236,7 +4833,7 @@ function computeCruzamento(folhaRegistros, obraMap) {
   const nomesVistos = new Set();
 
   function obraFolhaResolvida(folhaRec) {
-    return (folhaRec && (map[folhaRec.obra] || folhaRec.obra)) || "";
+    return (folhaRec && (centroMapeado(map, folhaRec.obra) || folhaRec.obra)) || "";
   }
 
   function classificar(efetivoRec, folhaRec) {
@@ -4264,6 +4861,7 @@ function computeCruzamento(folhaRegistros, obraMap) {
         colaboradorId: efetivoRec.id, nome: efetivoRec.nome,
         obraEfetivo: efetivoRec.obra || "—", obraFolha: folhaRec ? (folhaRec.obra || "—") : "—",
         obraFolhaRef: folhaRec ? obraFolhaResolvida(folhaRec) : "",
+        statusFolha: folhaRec ? (folhaRec.status || "") : "", obsFolha: folhaRec ? (folhaRec.obs || "") : "",
         classificacao: r.classificacao,
         obs: (dup ? "Possível duplicidade — " : "") + r.obs
       });
@@ -4279,6 +4877,7 @@ function computeCruzamento(folhaRegistros, obraMap) {
         colaboradorId: null, nome: folhaRec.nome,
         obraEfetivo: "—", obraFolha: folhaRec.obra || "—",
         obraFolhaRef: obraFolhaResolvida(folhaRec), funcao: folhaRec.funcao || "", empresa: folhaRec.empresa || "",
+        statusFolha: folhaRec.status || "", obsFolha: folhaRec.obs || "",
         classificacao: r.classificacao,
         obs: (dup ? "Possível duplicidade — " : "") + r.obs
       });
@@ -4317,7 +4916,10 @@ function renderGruposNaoReconhecidos(folhaRegistros, linhas) {
 
   document.getElementById("folha-grupos-cards").innerHTML = grupos.map(([centro, regs], idx) => {
     const turma = ehTurma(centro);
-    const atual = folhaObraMap[centro] || (!turma && obraIgual(centro)) || "";
+    const mapeada = centroMapeado(folhaObraMap, centro);
+    // ligações antigas guardam nomes curtos ("SJB", "DNIT 116"): marca a obra da lista que corresponde
+    const atual = (mapeada && (obrasConhecidas.includes(mapeada) ? mapeada : obrasConhecidas.find(o => obrasMatch(o, mapeada))))
+      || (!turma && obraIgual(centro)) || "";
     const encarregado = turma ? regs.find(r => (r.funcao || "").toUpperCase().includes("ENCARREGADO")) : null;
     const resto = regs.filter(r => r !== encarregado).sort((a, b) => a.nome.localeCompare(b.nome));
     const opts = [`<option value="">— não atribuir —</option>`]
@@ -4346,7 +4948,8 @@ function renderGruposNaoReconhecidos(folhaRegistros, linhas) {
 
 function renderCruzamento(linhas) {
   pendingCruzamento = linhas;
-  cruzamentoResumo = linhas.filter(l => l.classificacao).map(l => ({ i: l.colaboradorId || "", n: l.nome, e: l.obraEfetivo, f: l.obraFolhaRef || l.obraFolha, c: l.classificacao, fu: l.funcao || "", em: l.empresa || "", cc: l.obraFolha && l.obraFolha !== "—" ? l.obraFolha : "" }));
+  cruzamentoResumo = linhas.filter(l => l.classificacao).map(l => ({ i: l.colaboradorId || "", n: l.nome, e: l.obraEfetivo, f: l.obraFolhaRef || l.obraFolha, c: l.classificacao, fu: l.funcao || "", em: l.empresa || "", cc: l.obraFolha && l.obraFolha !== "—" ? l.obraFolha : "",
+    ...(l.statusFolha ? { s: l.statusFolha } : {}), ...(l.obsFolha && l.statusFolha && l.statusFolha !== "ATIVO" ? { o: l.obsFolha } : {}) })); // s/o = status e observação da folha
   setCruzamentoResumo(cruzamentoResumo).catch(err => console.warn("Não consegui salvar o resumo do cruzamento:", err));
   document.getElementById("folha-cruzamento-panel").style.display = "";
   const counts = {};
@@ -4415,6 +5018,337 @@ document.getElementById("file-input-folha").addEventListener("change", async (e)
   } finally {
     btn.disabled = false; btn.textContent = "Importar relação do RH (Excel) e cruzar";
   }
+});
+
+/* -------------------------------------------------------------------------
+   CONFERÊNCIA CLT x EFETIVO
+   Lê a folha dos CLTs e mostra quem NÃO está no efetivo (em nenhuma obra), com a obra
+   sugerida pelo setor, para colocar a pessoa na obra. Não mexe no cruzamento do RH.
+   ------------------------------------------------------------------------- */
+let CLT_REGISTROS = null;
+let CLT_ARQUIVO = "";
+// FOLHA DA LM (relação com a coluna STATUS) usada na Conferência CLT para saber a situação de cada um.
+// Fica guardada neste navegador para não precisar importar toda vez.
+const LS_KEY_FOLHALM_CLT = "consolidadoFolhaLmClt";
+let FOLHALM = (() => { try { return JSON.parse(localStorage.getItem(LS_KEY_FOLHALM_CLT) || "null"); } catch { return null; } })(); // {arquivo, registros}
+
+// Registro da FOLHA DA LM da pessoa: nome igual, senão a única pessoa com nome compatível.
+function acharNaFolhaLm(nomeLimpo) {
+  if (!FOLHALM || !FOLHALM.registros) return null;
+  const exato = FOLHALM.registros.find(f => limparNomePessoa(f.nome) === nomeLimpo);
+  if (exato) return exato;
+  const cands = FOLHALM.registros.filter(f => mesmaPessoaNome(nomeLimpo, f.nome));
+  return cands.length === 1 ? { ...cands[0], _nomeDiferente: true } : null;
+}
+const situacaoForaDaObra = s => !!(s || "").trim() && statusClass(s) !== "st-ativo";
+
+function obrasDoEfetivo() {
+  return [...new Set([...Object.values(STATE.obras).map(o => o.nome), ...STATE.colaboradores.map(c => c.obra)].filter(Boolean))]
+    .sort((a, b) => a.localeCompare(b));
+}
+
+// Obra sugerida para o setor da folha CLT: ligação já salva do centro de custo, senão nome parecido com uma obra.
+// Se o nome padrão ainda não existe como obra no efetivo (ex.: "USINA TEOFILO"), sugere ele mesmo: vira obra nova ao colocar alguém.
+function sugerirObraClt(setor, obras) {
+  const m = centroMapeado(folhaObraMap, setor);
+  if (m) return obras.includes(m) ? m : (obras.find(o => obrasMatch(o, m)) || (obraPadrao(setor) ? m : ""));
+  return obras.find(o => obrasMatch(o, setor)) || "";
+}
+
+// Mesmo nome escrito de forma mais curta: mesmo primeiro nome e, na ordem, cada parte do nome mais curto
+// aparece no mais longo, aceitando inicial no lugar do nome ("A" = "APARECIDA"). "DE/DA/DOS..." não contam.
+// Ex.: "JULIANA A ROLDAO PACIFICO" = "JULIANA APARECIDA ROLDAO PACIFICO"; "RAYANNE GAMA SANTOS" = "RAYANNE GAMA SANTOS MEIRELES".
+const PARTICULAS_NOME = new Set(["DE", "DA", "DO", "DAS", "DOS", "E"]);
+function nomesCompativeis(a, b) {
+  if (a === b) return false;
+  const partes = s => s.replace(/[^A-Z ]/g, " ").split(/\s+/).filter(t => t && !PARTICULAS_NOME.has(t));
+  let x = partes(a), y = partes(b);
+  if (x.length > y.length) [x, y] = [y, x];          // x = o mais curto
+  if (x.length < 2 || x[0] !== y[0]) return false;   // precisa de nome + pelo menos um sobrenome, e mesmo primeiro nome
+  const igual = (p, q) => p === q || (p.length === 1 && q[0] === p) || (q.length === 1 && p[0] === q);
+  let j = 1;
+  for (let i = 1; i < x.length; i++) {
+    while (j < y.length && !igual(x[i], y[j])) j++;
+    if (j >= y.length) return false;
+    j++;
+  }
+  return true;
+}
+
+// Tira anotações que vêm junto do nome na planilha: "HIURI DE PAULA ALVES DIAS - aviso", "FULANO (FÉRIAS)".
+function limparNomePessoa(s) {
+  return normNome(s).replace(/\s*\(.*?\)\s*/g, " ").replace(/\s+[-–—]\s+.*$/, "").replace(/[^A-Z ]/g, " ").replace(/\s+/g, " ").trim();
+}
+function anotacaoDoNome(s) {
+  const m = normNome(s).match(/\s+[-–—]\s+(.*)$|\((.*?)\)/);
+  return m ? (m[1] || m[2] || "").trim() : "";
+}
+// Grafia "pelo som": sem letras dobradas e com trocas comuns (Y=I, PH=F, TH=T, K=C, Z=S, W=V).
+// WILIAN = WILLIAN, SOUSA = SOUZA, THAIANE = TAIANE, MICAELLE = MICAELE.
+function nomeFonetico(s) {
+  return limparNomePessoa(s).split(" ").filter(t => t && !PARTICULAS_NOME.has(t))
+    .map(t => t.replace(/PH/g, "F").replace(/TH/g, "T").replace(/Y/g, "I").replace(/K/g, "C").replace(/Z/g, "S").replace(/W/g, "V").replace(/(.)\1+/g, "$1"))
+    .join(" ");
+}
+// Mesma pessoa com o nome escrito diferente: acento, letra dobrada, Y/I, S/Z..., palavras grudadas
+// ("DESOUZA", "ULFREDSONDINIZ"), nome do meio abreviado, sobrenome a mais/a menos ou até 2 letras erradas.
+function mesmaPessoaNome(a, b) {
+  const fa = nomeFonetico(a), fb = nomeFonetico(b);
+  if (!fa || !fb) return false;
+  if (fa === fb) return true;
+  const ja = fa.replace(/ /g, ""), jb = fb.replace(/ /g, "");
+  if (ja === jb) return true;                                   // palavras grudadas/separadas
+  if (nomesCompativeis(fa, fb)) return true;                    // abreviado / sobrenome a menos
+  if (nomesParecidos(fa, fb) || nomesParecidos(ja, jb)) return true; // erro de digitação
+  // palavras grudadas + sobrenome a menos: "ULFREDSONDINIZ SILVA" x "ULFREDSON DINIZ"
+  const curto = ja.length <= jb.length ? ja : jb, longo = ja.length <= jb.length ? jb : ja;
+  return curto.length >= 12 && longo.startsWith(curto);
+}
+
+// Nota de 0 a 1 de quanto dois nomes se parecem (para a coluna "Nomes parecidos no efetivo").
+// Compara palavra por palavra pela grafia "do som" (nomeFonetico): igual = 1, uma letra de diferença
+// ou começo igual (4+ letras) = 0,8, só a inicial = 0,4. A nota é a parte das palavras do nome MAIS LONGO
+// que bateu, com um bônus se o primeiro nome for igual/parecido (ISAC x ISAQUE). Assim um cadastro
+// só com "JOSE" ou "ALEX" não aparece como parecido com qualquer José ou Alexson.
+function similaridadeNomes(a, b) {
+  const x = nomeFonetico(a).split(" ").filter(Boolean), y = nomeFonetico(b).split(" ").filter(Boolean);
+  if (!x.length || !y.length) return 0;
+  const nota = (p, q) => {
+    if (p === q) return 1;
+    if (p.length === 1 || q.length === 1) return p[0] === q[0] ? 0.4 : 0;
+    if (p.length >= 4 && q.length >= 4 && (p.startsWith(q.slice(0, 4)) || q.startsWith(p.slice(0, 4)))) return 0.8;
+    if (Math.min(p.length, q.length) >= 4 && distanciaEdicao(p, q, 1) <= 1) return 0.8;
+    return 0;
+  };
+  const usados = new Set();
+  let soma = 0;
+  x.forEach(p => {
+    let melhor = 0, jm = -1;
+    y.forEach((q, j) => { if (usados.has(j)) return; const n = nota(p, q); if (n > melhor) { melhor = n; jm = j; } });
+    if (jm >= 0) usados.add(jm);
+    soma += melhor;
+  });
+  const primeiro = Math.max(nota(x[0], y[0]), x[0].slice(0, 3) === y[0].slice(0, 3) ? 0.5 : 0);
+  return Math.min(1, (soma + 0.5 * primeiro) / (Math.max(x.length, y.length) + 0.5));
+}
+function nomesMaisParecidos(nome, colaboradores, limite = 3) {
+  return colaboradores.map(c => ({ c, nota: similaridadeNomes(nome, c.nome) }))
+    .filter(o => o.nota >= 0.45).sort((a, b) => b.nota - a.nota).slice(0, limite);
+}
+
+function linhasConferenciaClt() {
+  const porNome = {};
+  STATE.colaboradores.forEach(c => { (porNome[normNome(c.nome)] ||= []).push(c); });
+  const todosNomes = Object.keys(porNome);
+  const obras = obrasDoEfetivo();
+  const operadores = [...new Map((EQUIP_STATE.equipamentos || []).filter(e => (e.operador || "").trim())
+    .map(e => [normNome(e.operador) + "|" + (e.obra || ""), e])).values()];
+  return CLT_REGISTROS.map((r, idx) => {
+    const k = normNome(r.nome);
+    const kLimpo = limparNomePessoa(r.nome);
+    const noEfetivo = porNome[k] || porNome[kLimpo] || [];
+    let variante = null, parecidos = [], comoOperador = [];
+    if (!noEfetivo.length) {
+      const candidatos = todosNomes.filter(n => mesmaPessoaNome(kLimpo, n));
+      if (candidatos.length === 1 && porNome[candidatos[0]].length === 1) variante = porNome[candidatos[0]][0]; // só uma pessoa possível: é ela
+      else parecidos = candidatos.map(n => porNome[n][0]);                                                    // mais de uma: falta conferir
+      if (!variante) comoOperador = operadores.filter(e => mesmaPessoaNome(kLimpo, e.operador) || normNome(e.operador) === kLimpo);
+    }
+    // lista de parecidos para conferir: os que a busca já achou + os mais próximos pela nota
+    let maisParecidos = [];
+    if (!noEfetivo.length && !variante) {
+      const vistos = new Set();
+      maisParecidos = [...parecidos.map(c => ({ c, nota: Math.max(0.9, similaridadeNomes(kLimpo, c.nome)) })), ...nomesMaisParecidos(kLimpo, STATE.colaboradores)]
+        .filter(o => !vistos.has(o.c.id) && vistos.add(o.c.id)).slice(0, 3);
+    }
+    const folha = acharNaFolhaLm(kLimpo);
+    const foraDaObra = !noEfetivo.length && !variante && !!folha && situacaoForaDaObra(folha.status);
+    let sugestao = noEfetivo.length || variante ? "" : sugerirObraClt(r.obra, obras);
+    if (!sugestao && !noEfetivo.length && !variante && folha && folha.obra) sugestao = sugerirObraClt(folha.obra, obras); // obra que a folha da LM dá
+    return { idx, r, noEfetivo, variante, parecidos, maisParecidos, comoOperador, anotacao: anotacaoDoNome(r.nome),
+      folha, foraDaObra, sugestao };
+  });
+}
+
+function renderConferenciaClt() {
+  if (!CLT_REGISTROS) return;
+  document.getElementById("clt-panel").style.display = "";
+  const linhas = linhasConferenciaClt();
+  const foraDaObra = linhas.filter(l => l.foraDaObra);
+  const faltando = linhas.filter(l => !l.noEfetivo.length && !l.variante && !l.foraDaObra);
+  const variantes = linhas.filter(l => l.variante);
+  const porSituacao = {};
+  foraDaObra.forEach(l => { porSituacao[l.folha.status] = (porSituacao[l.folha.status] || 0) + 1; });
+  const foraDaFolha = FOLHALM ? faltando.filter(l => !l.folha).length : 0;
+  document.getElementById("clt-resumo").innerHTML =
+    `<span style="color:var(--text-mut,#666);font-size:12px;">${escapeHtml(CLT_ARQUIVO)}${FOLHALM ? ` · situação pela ${escapeHtml(FOLHALM.arquivo)}` : " · sem a FOLHA DA LM (importe para ver aviso/afastado/processo)"}</span><br>` +
+    `<strong>${linhas.length}</strong> pessoa(s) na folha CLT · ` +
+    `<strong style="color:#15803D;">${linhas.length - faltando.length - variantes.length - foraDaObra.length}</strong> já estão no efetivo · ` +
+    (variantes.length ? `<span style="background:#DCEEF6;padding:1px 6px;border-radius:4px;"><strong>${variantes.length}</strong> no efetivo com o nome escrito diferente</span> · ` : "") +
+    (foraDaObra.length ? `<span style="background:#FFD8A8;padding:1px 6px;border-radius:4px;"><strong>${foraDaObra.length}</strong> fora da obra pela folha da LM (${Object.entries(porSituacao).map(([s, n]) => `${n} ${escapeHtml(s.toLowerCase())}`).join(", ")})</span> · ` : "") +
+    (faltando.length
+      ? `<span style="background:#FFF59D;padding:1px 6px;border-radius:4px;"><strong>${faltando.length} faltando no efetivo</strong></span>` +
+        (foraDaFolha ? ` · <span style="color:#B45309;">${foraDaFolha} desses também não estão na folha da LM</span>` : "")
+      : `<strong style="color:#15803D;">ninguém faltando ✔</strong>`);
+
+  const obras = obrasDoEfetivo();
+  const mostrarTodos = document.getElementById("clt-mostrar-todos").checked;
+  // ordem: faltando, fora da obra (aviso/afastado...), nome escrito diferente e (se marcado) quem já está igual no efetivo
+  const ordem = l => l.noEfetivo.length ? 3 : (l.variante ? 2 : (l.foraDaObra ? 1 : 0));
+  const visiveis = (mostrarTodos ? linhas : [...faltando, ...foraDaObra, ...variantes]).slice()
+    .sort((a, b) => (ordem(a) - ordem(b)) || a.r.obra.localeCompare(b.r.obra) || a.r.nome.localeCompare(b.r.nome));
+  document.getElementById("clt-body").innerHTML = visiveis.map(l => {
+    const { r } = l;
+    if (l.variante) {
+      return `<tr style="background:#DCEEF6;color:#111;"><td></td><td><strong>${escapeHtml(r.nome)}</strong></td><td>${escapeHtml(r.funcao)}</td><td>${escapeHtml(r.empresa)}</td><td>${escapeHtml(r.obra)}</td>
+        <td><strong style="color:#15803D;">✔ Está no efetivo</strong></td>
+        <td><strong>${escapeHtml(l.variante.nome)}</strong><div style="font-size:12px;">${escapeHtml(l.variante.obra || "SEM OBRA")}</div></td>
+        <td>${escapeHtml(l.variante.obra || "SEM OBRA")}</td>
+        <td><button class="btn btn-ghost btn-sm" data-clt-editar="${escapeHtml(l.variante.id)}" title="Abrir o cadastro no efetivo para conferir ou corrigir o nome">Ver cadastro</button></td></tr>`;
+    }
+    if (l.noEfetivo.length) {
+      return `<tr><td></td><td>${escapeHtml(r.nome)}</td><td>${escapeHtml(r.funcao)}</td><td>${escapeHtml(r.empresa)}</td><td>${escapeHtml(r.obra)}</td>
+        <td style="color:#15803D;font-weight:700;">✔ no efetivo</td><td></td><td>${escapeHtml(l.noEfetivo.map(c => c.obra || "SEM OBRA").join(", "))}</td><td></td></tr>`;
+    }
+    const obrasOpcoes = l.sugestao && !obras.includes(l.sugestao) ? [...obras, l.sugestao] : obras;
+    const opts = [`<option value="">— escolher obra —</option>`].concat(obrasOpcoes.map(o =>
+      `<option value="${escapeHtml(o)}" ${o === l.sugestao ? "selected" : ""}>${escapeHtml(o)}${obras.includes(o) ? "" : " (obra nova)"}</option>`)).join("");
+    const padrao = obraPadrao(r.obra);
+    const f = l.folha;
+    const infoFolha = !FOLHALM ? ""
+      : !f ? `<div style="font-size:12px;color:#B45309;">Não está na folha da LM</div>`
+      : `<div style="font-size:12px;">Folha da LM: <strong>${escapeHtml(f.status || "sem status")}</strong>${f.obra ? ` · ${escapeHtml(f.obra)}` : ""}` +
+        `${f.obs ? ` · ${escapeHtml(f.obs)}` : ""}${f._nomeDiferente ? ` <span style="color:#555;">(como ${escapeHtml(f.nome)})</span>` : ""}</div>`;
+    const situacao = (l.foraDaObra
+        ? `<strong>⏸ Fora da obra — ${escapeHtml(f.status)}</strong><div style="font-size:12px;">Não está no efetivo por causa da situação na folha da LM</div>`
+        : `<strong>⚠ Falta no efetivo</strong>`) +
+      infoFolha +
+      (l.comoOperador.length ? `<div style="font-size:12px;color:#0B6E99;">🚜 Aparece como operador de equipamento: ${l.comoOperador.map(e => `${escapeHtml(e.operador)} (${escapeHtml(e.obra || "sem obra")})`).join("; ")}</div>` : "") +
+      (l.anotacao ? `<div style="font-size:12px;">Anotação na planilha: <strong>${escapeHtml(l.anotacao)}</strong></div>` : "");
+    // "fora da obra" não entra no "selecionar todos": só sai do laranja se você marcar um por um
+    return `<tr style="background:${l.foraDaObra ? "#FFD8A8" : "#FFF59D"};color:#111;">
+      <td><input type="checkbox" class="${l.foraDaObra ? "clt-sel-fora" : "clt-sel"}" data-idx="${l.idx}"></td>
+      <td><strong>${escapeHtml(r.nome)}</strong></td><td>${escapeHtml(r.funcao)}</td><td>${escapeHtml(r.empresa)}</td>
+      <td>${escapeHtml(r.obra)}${padrao ? `<div style="font-size:12px;color:#555;">= ${escapeHtml(padrao)}</div>` : ""}</td>
+      <td>${situacao}</td>
+      <td>${l.maisParecidos.length ? l.maisParecidos.map(({ c, nota }) =>
+        `<div style="font-size:12px;padding:2px 0;${nota >= 0.75 ? "font-weight:700;" : ""}">
+          <a href="#" data-clt-editar="${escapeHtml(c.id)}" title="Abrir o cadastro no efetivo" style="color:#0B6E99;">${escapeHtml(c.nome)}</a>
+          <span style="color:#555;">· ${escapeHtml(c.obra || "sem obra")} · ${Math.round(nota * 100)}%</span></div>`).join("")
+        : `<span style="font-size:12px;color:#777;">nenhum parecido</span>`}</td>
+      <td><select class="clt-obra" data-idx="${l.idx}" style="max-width:220px;">${opts}</select></td>
+      <td><button class="btn btn-accent btn-sm" data-clt-add="${l.idx}">Colocar na obra</button></td></tr>`;
+  }).join("") || `<tr><td colspan="9" class="empty-state">Todos os CLTs da folha já estão no efetivo.</td></tr>`;
+  document.getElementById("clt-sel-todos").checked = false;
+}
+
+async function colocarCltsNaObra(idxs) {
+  if (!requireUnlock()) return;
+  const itens = idxs.map(idx => ({ r: CLT_REGISTROS[idx], obra: document.querySelector(`.clt-obra[data-idx="${idx}"]`)?.value || "" }));
+  const semObra = itens.filter(i => !i.obra);
+  if (semObra.length) { toast(`Escolha a obra de: ${semObra.map(i => i.r.nome).slice(0, 3).join(", ")}${semObra.length > 3 ? "..." : ""}`, true); return; }
+  if (itens.length > 1 && !confirm(`Colocar ${itens.length} pessoa(s) no efetivo, nas obras escolhidas?`)) return;
+  try {
+    for (const { r, obra } of itens) {
+      // nome sem a anotação ("- aviso"); se a anotação for um status conhecido (AVISO, FÉRIAS...), vira o status
+      const anot = anotacaoDoNome(r.nome);
+      const naFolha = acharNaFolhaLm(limparNomePessoa(r.nome));
+      const status = STATUS_LABELS.find(s => normNome(s) === anot)
+        || (naFolha && naFolha.status && STATUS_LABELS.find(s => normNome(s) === normNome(naFolha.status))) // situação da folha da LM
+        || "ATIVO";
+      const nomeLimpo = anot ? r.nome.replace(/\s*\(.*?\)\s*/g, " ").replace(/\s+[-–—]\s+.*$/, "").replace(/\s+/g, " ").trim() : r.nome;
+      await comOrigem("Conferência CLT", () => Store.saveItem({
+        nome: nomeLimpo, obra, local: "", funcao: r.funcao, nivel: "", cod: "", admissao: r.admissao,
+        fornecedor: r.empresa, sieng: "", frente: "", status,
+        obs: "Incluído pela conferência da folha CLT" + (anot && status === "ATIVO" ? ` (anotação: ${anot})` : "")
+      }));
+    }
+    toast(`${itens.length} pessoa(s) colocada(s) no efetivo.`);
+  } catch (err) {
+    toast("Erro ao colocar no efetivo: " + err.message, true);
+  }
+  await reload();
+  renderConferenciaClt();
+}
+
+document.getElementById("btn-import-clt").addEventListener("click", () => document.getElementById("file-input-clt").click());
+
+document.getElementById("file-input-clt").addEventListener("change", async (e) => {
+  const file = e.target.files[0];
+  e.target.value = "";
+  if (!file) return;
+  const btn = document.getElementById("btn-import-clt");
+  btn.disabled = true; btn.textContent = "Lendo planilha...";
+  try {
+    const wb = XLSX.read(await file.arrayBuffer(), { type: "array" });
+    const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: "", raw: true });
+    const registros = parseFolhaCLT(rows);
+    if (!registros.length) { toast("Não encontrei as colunas da folha CLT (precisa ter \"Nome\" e \"Nome do setor\").", true); return; }
+    folhaObraMap = await getFolhaObraMap();
+    if (!equipLoaded) { try { await reloadEquip(); } catch (e) { console.warn("Equipamentos (operadores):", e); } } // para avisar quem é operador
+    CLT_REGISTROS = registros;
+    CLT_ARQUIVO = `${file.name} · lida em ${new Date().toLocaleString("pt-BR")}`;
+    renderConferenciaClt();
+    toast(`Folha CLT lida: ${registros.length} pessoa(s).`);
+  } catch (err) {
+    console.error(err);
+    toast("Erro ao ler a planilha: " + err.message, true);
+  } finally {
+    btn.disabled = false; btn.textContent = "1. Importar folha CLT e conferir";
+  }
+});
+
+function infoFolhaLmClt() {
+  const el = document.getElementById("clt-folhalm-info");
+  if (!el) return;
+  el.innerHTML = FOLHALM
+    ? `FOLHA DA LM em uso: <strong>${escapeHtml(FOLHALM.arquivo)}</strong> (${FOLHALM.registros.length} pessoas). Para atualizar, importe de novo.`
+    : "FOLHA DA LM ainda não importada.";
+}
+infoFolhaLmClt();
+
+document.getElementById("btn-import-folhalm-clt").addEventListener("click", () => document.getElementById("file-input-folhalm-clt").click());
+document.getElementById("file-input-folhalm-clt").addEventListener("change", async (e) => {
+  const file = e.target.files[0];
+  e.target.value = "";
+  if (!file) return;
+  const btn = document.getElementById("btn-import-folhalm-clt");
+  const rotulo = btn.textContent;
+  btn.disabled = true; btn.textContent = "Lendo planilha...";
+  try {
+    const wb = XLSX.read(await file.arrayBuffer(), { type: "array" });
+    const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: "", raw: true });
+    const registros = parseFolhaExcel(rows, { aceitarSemCodigo: true }).map(f => ({ nome: f.nome, obra: f.obra, funcao: f.funcao, empresa: f.empresa, status: f.status || "", obs: f.obs || "" }));
+    if (!registros.length) { toast("Não encontrei as colunas da FOLHA DA LM (precisa ter NOME e FUNÇÃO).", true); return; }
+    if (!registros.some(f => f.status)) toast("Atenção: essa planilha não tem a coluna STATUS — não dá para ver aviso/afastado.", true);
+    FOLHALM = { arquivo: `${file.name} · lida em ${new Date().toLocaleString("pt-BR")}`, registros };
+    try { localStorage.setItem(LS_KEY_FOLHALM_CLT, JSON.stringify(FOLHALM)); } catch (err) { console.warn("Não consegui guardar a folha da LM:", err); }
+    infoFolhaLmClt();
+    renderConferenciaClt();
+    const fora = registros.filter(f => situacaoForaDaObra(f.status)).length;
+    toast(`FOLHA DA LM lida: ${registros.length} pessoa(s), ${fora} com aviso/afastado/outra situação.`);
+  } catch (err) {
+    console.error(err);
+    toast("Erro ao ler a planilha: " + err.message, true);
+  } finally {
+    btn.disabled = false; btn.textContent = rotulo;
+  }
+});
+
+document.getElementById("clt-mostrar-todos").addEventListener("change", renderConferenciaClt);
+document.getElementById("clt-sel-todos").addEventListener("change", (e) => {
+  document.querySelectorAll(".clt-sel").forEach(cb => { cb.checked = e.target.checked; });
+});
+document.getElementById("clt-body").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-clt-add]");
+  if (b) colocarCltsNaObra([Number(b.dataset.cltAdd)]);
+  const ed = e.target.closest("[data-clt-editar]");
+  if (ed) { e.preventDefault(); const w = STATE.colaboradores.find(c => c.id === ed.dataset.cltEditar); if (w) openWorkerModal(w); }
+});
+document.getElementById("btn-clt-adicionar-sel").addEventListener("click", () => {
+  const idxs = [...document.querySelectorAll(".clt-sel:checked, .clt-sel-fora:checked")].map(cb => Number(cb.dataset.idx));
+  if (!idxs.length) { toast("Marque quem você quer colocar no efetivo.", true); return; }
+  colocarCltsNaObra(idxs);
 });
 
 document.getElementById("btn-salvar-grupos").addEventListener("click", async () => {
