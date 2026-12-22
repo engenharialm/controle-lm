@@ -307,6 +307,8 @@
   }
   .manut-item-row .mi-del:hover{border-color:var(--danger);color:var(--danger);}
   .modal-foot{padding:16px 22px;border-top:1px solid var(--border);display:flex;justify-content:flex-end;gap:10px;}
+  /* formulário de abastecimento é comprido: rodapé (Salvar) sempre visível embaixo */
+  #modal-abast .modal-foot{position:sticky;bottom:0;background:var(--bg-elev);z-index:2;}
 
   .import-preview{padding:20px 22px;}
   .import-preview .obra-line{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border);font-size:.82rem;}
@@ -732,6 +734,7 @@ try { if (localStorage.getItem("ctrlTema") === "escuro") { document.getElementBy
       <button data-eview="lista">Lista Mestre</button>
       <button data-eview="manutencao">Manutenção</button>
       <button data-eview="frota">Frota LM</button>
+      <button data-eview="combustivel">Combustível</button>
     </nav>
 
     <div class="equip-toolbar" id="equip-shared-toolbar">
@@ -816,6 +819,64 @@ try { if (localStorage.getItem("ctrlTema") === "escuro") { document.getElementBy
           <table>
             <thead id="frota-head"></thead>
             <tbody id="frota-body"></tbody>
+          </table>
+        </div>
+      </main>
+    </section>
+
+    <!-- COMBUSTÍVEL: consumo e eficiência por equipamento, vindos da planilha "Controle de Abastecimento LM". -->
+    <section class="eview" id="equip-view-combustivel">
+      <main style="padding:16px 28px 60px;width:100%;margin:0 auto;">
+        <div class="section-title">Combustível — abastecimentos, consumo e eficiência
+          <span style="display:flex;gap:8px;flex-wrap:wrap;">
+            <input type="file" id="file-input-abast" accept=".xlsx,.xlsm" style="display:none;">
+            <button class="btn btn-ghost btn-sm" id="btn-import-abast">Importar histórico (planilha v1.3)</button>
+            <button class="btn btn-ghost btn-sm" id="btn-export-abast">Exportar planilha (formato v1.3)</button>
+            <button class="btn btn-ghost btn-sm" id="btn-rel-local-abast" title="Onde cada equipamento está, pela obra do último abastecimento do período escolhido">Relatório: equipamentos por local (PDF)</button>
+            <button class="btn btn-accent btn-sm" id="btn-novo-abast">+ Lançar abastecimento</button>
+          </span>
+        </div>
+        <div class="panel" style="padding:12px 16px;margin-bottom:14px;font-size:13px;">
+          Os abastecimentos ficam <strong>salvos no Controle</strong>: lance cada pedido conferido em <strong>+ Lançar abastecimento</strong> (modelo "DADOS PARA PAGAMENTO DE ABASTECIMENTO").
+          O Controle confere a placa no cadastro, a conta litros × preço, o último abastecimento, o km/horas rodados e o consumo contra a meta.
+          Cada veículo é ligado ao equipamento do Quadro pela <strong>placa</strong> (ou TAG/chassi); máquinas com código próprio (ESCAV-…, RETRO-…) você liga uma vez.
+          Farol: consumo real ÷ meta — <span style="color:#15803D;font-weight:700;">verde</span> a partir de 95%, <span style="color:#B45309;font-weight:700;">amarelo</span> a partir de 85%, abaixo disso <span style="color:#DC2626;font-weight:700;">vermelho</span> (gastando mais que a meta).
+          <div id="abast-info" style="margin-top:6px;color:var(--text-mut,#666);"></div>
+        </div>
+        <div class="group-toggle" style="margin-bottom:10px;">
+          <span>Ver:</span>
+          <button class="gt-btn active" data-abast-view="painel">Painel</button>
+          <button class="gt-btn" data-abast-view="consumo">Consumo e farol</button>
+          <button class="gt-btn" data-abast-view="lancamentos">Lançamentos</button>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:10px;">
+          <select id="abast-periodo"></select>
+          <input type="search" id="abast-busca" placeholder="Buscar placa, código, equipamento, obra..." style="min-width:260px;">
+          <label style="font-size:13px;display:flex;gap:6px;align-items:center;"><input type="checkbox" id="abast-so-sem"> Só os sem equipamento ligado</label>
+          <label style="font-size:13px;display:flex;gap:6px;align-items:center;"><input type="checkbox" id="abast-galoes"> Mostrar galões / créditos / diversos</label>
+        </div>
+        <div id="abast-painel-filtros" style="display:none;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:10px;">
+          <select id="abast-painel-obra"><option value="">Todas as obras</option></select>
+          <select id="abast-painel-veic" style="max-width:min(420px,100%);"><option value="">Todos os veículos / equipamentos</option></select>
+        </div>
+        <div id="abast-resumo" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px;font-size:13px;"></div>
+        <div id="abast-painel-wrap" style="display:none;"></div>
+        <div class="panel table-wrap" id="abast-lanc-wrap" style="display:none;">
+          <table>
+            <thead><tr>
+              <th>Data</th><th>Código / placa</th><th>Obra</th><th>Produto</th><th>KM / horím.</th><th>Rodado</th><th>Litros</th>
+              <th>R$/L</th><th>Valor (R$)</th><th>Consumo</th><th>Alerta</th><th>Posto</th><th></th>
+            </tr></thead>
+            <tbody id="abast-lanc-body"></tbody>
+          </table>
+        </div>
+        <div class="panel table-wrap" id="abast-consumo-wrap">
+          <table>
+            <thead><tr>
+              <th>Código / placa</th><th>Equipamento no Controle</th><th>Obra (abastecimento)</th>
+              <th>Abast.</th><th>Litros</th><th>Gasto (R$)</th><th>Consumo</th><th>Meta</th><th>% da meta</th><th>Farol</th>
+            </tr></thead>
+            <tbody id="abast-body"></tbody>
           </table>
         </div>
       </main>
@@ -1045,6 +1106,58 @@ try { if (localStorage.getItem("ctrlTema") === "escuro") { document.getElementBy
       <button class="btn btn-ghost" id="btn-delete-worker" style="display:none;margin-right:auto;color:var(--danger);">Excluir</button>
       <button class="btn btn-ghost" id="btn-hist-worker" style="display:none;">🕘 Histórico</button>
       <button class="btn btn-accent" id="btn-save-worker">Salvar</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: LANÇAR ABASTECIMENTO (modelo "DADOS PARA PAGAMENTO DE ABASTECIMENTO") -->
+<div class="modal-backdrop" id="modal-abast">
+  <div class="modal" style="max-width:680px;">
+    <div class="modal-head">
+      <h2 id="abast-modal-title">Lançar abastecimento</h2>
+      <button class="modal-close" data-close>&times;</button>
+    </div>
+    <div class="modal-body">
+      <div class="field full" id="ab-colar-box" style="margin-bottom:12px;">
+        <label>Colar a mensagem do WhatsApp ("DADOS PARA PAGAMENTO DE ABASTECIMENTO")</label>
+        <textarea id="ab-colar" rows="3" placeholder="Cole aqui a mensagem inteira (DATA, OBRA, EQUIPAMENTO, PLACA, LITROS, VALOR...) — os campos abaixo são preenchidos sozinhos"></textarea>
+        <div id="ab-colar-info" style="font-size:.76rem;margin-top:4px;"></div>
+      </div>
+      <div class="form-grid">
+        <div class="field"><label>Data *</label><input type="date" id="ab-data"></div>
+        <div class="field"><label>Obra *</label><input type="text" id="ab-obra" list="ab-obra-list"><datalist id="ab-obra-list"></datalist></div>
+        <div class="field full"><label>Equipamento / placa *</label>
+          <input type="text" id="ab-cod" list="ab-cod-list" placeholder="Digite a placa ou o código (ex.: TDM-9F10, ESCAV-PC200)" autocomplete="off">
+          <datalist id="ab-cod-list"></datalist>
+          <div id="ab-cod-info" style="font-size:.76rem;margin-top:4px;"></div>
+        </div>
+        <div class="field full" id="ab-novo-box" style="display:none;background:#FFF8E1;color:#111;padding:8px 10px;border-radius:8px;">
+          <div style="font-size:.78rem;font-weight:700;margin-bottom:6px;">Código novo: preencha para cadastrar</div>
+          <div class="form-grid">
+            <div class="field full"><label>Descrição / modelo</label><input type="text" id="ab-novo-desc"></div>
+            <div class="field"><label>Unidade</label><select id="ab-novo-u"><option value="km/L">km/L (veículo)</option><option value="L/h">L/h (máquina)</option><option value="—">— (galão / diversos)</option></select></div>
+            <div class="field"><label>Meta (opcional)</label><input type="text" id="ab-novo-meta" inputmode="decimal" placeholder="ex.: 2,26"></div>
+          </div>
+        </div>
+        <div class="field"><label>Produto *</label><select id="ab-prod"><option>Diesel S10</option><option>Diesel S500</option><option>Gasolina</option><option>Etanol</option><option>ARLA 32</option><option>Outros</option></select></div>
+        <div class="field"><label>Origem</label><select id="ab-orig"><option>Posto</option><option>Comboio</option><option>Tanque / galão da obra</option></select></div>
+        <div class="field"><label id="ab-lei-label">KM / horímetro</label><input type="text" id="ab-lei" inputmode="decimal"></div>
+        <div class="field"><label>Litros *</label><input type="text" id="ab-lit" inputmode="decimal"></div>
+        <div class="field"><label>Valor unitário (R$/L)</label><input type="text" id="ab-preco" inputmode="decimal"></div>
+        <div class="field"><label>Valor total (R$) *</label><input type="text" id="ab-val" inputmode="decimal"></div>
+        <div class="field"><label>Nome do posto</label><input type="text" id="ab-posto" list="ab-posto-list"><datalist id="ab-posto-list"></datalist></div>
+        <div class="field"><label>CNPJ / PIX</label><input type="text" id="ab-cnpj"></div>
+        <div class="field"><label>Motorista / operador</label><input type="text" id="ab-mot"></div>
+        <div class="field"><label>NF / cupom</label><input type="text" id="ab-nf"></div>
+        <div class="field full"><label>Observação</label><textarea id="ab-obs" rows="2"></textarea></div>
+        <div class="field full"><div id="ab-conferencia" style="font-size:.8rem;line-height:1.45;"></div></div>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-ghost" data-close>Cancelar</button>
+      <button class="btn btn-ghost" id="btn-delete-abast" style="display:none;margin-right:auto;color:var(--danger);">Excluir</button>
+      <button class="btn btn-ghost" id="btn-save-abast-novo">Salvar e lançar outro</button>
+      <button class="btn btn-accent" id="btn-save-abast">Salvar</button>
     </div>
   </div>
 </div>
@@ -2631,7 +2744,10 @@ function renderPorObra() {
             <h3>${escapeHtml(o.nome)}</h3>
             <div class="meta ${isStale(o.lastUpdated) ? "stale" : ""}">Atualizado ${timeAgo(o.lastUpdated)}</div>
           </div>
-          <div class="count-badge">${workers.length}</div>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <button class="btn btn-ghost btn-sm" data-export-obra="${escapeHtml(o.nome)}" title="Planilha formatada só desta obra" style="padding:2px 8px;font-size:.72rem;">⬇ Planilha</button>
+            <div class="count-badge">${workers.length}</div>
+          </div>
         </div>
         <div class="obra-card-body">
           ${workers.map(w => `
@@ -2713,7 +2829,7 @@ function switchEquipSubView(view) {
   document.querySelectorAll('#equip-body .eview').forEach(v => v.classList.toggle("active", v.id === "equip-view-" + view));
   // os filtros do Quadro não valem para a Frota LM (ela tem a própria busca): esconde para não confundir
   ["equip-shared-toolbar", "equip-situacao-pills", "equip-categoria-pills"].forEach(id => {
-    const el = document.getElementById(id); if (el) el.style.display = view === "frota" ? "none" : "";
+    const el = document.getElementById(id); if (el) el.style.display = (view === "frota" || view === "combustivel") ? "none" : "";
   });
   if (equipLoaded) renderEquipAll();
 }
@@ -2727,6 +2843,7 @@ function renderEquipAll() {
   renderEquipListaMestre();
   renderEquipManutencaoView();
   renderFrotaLm();
+  renderCombustivel();
   if (currentModule === "relatorios" && relatoriosSubView === "equipamentos") renderEquipRelatorio();
 }
 
@@ -2896,7 +3013,11 @@ function renderEquipKanban() {
     const items = groups[k].slice().sort((a, b) => (a.tipo || "").localeCompare(b.tipo || ""));
     return `
       <div class="kanban-col">
-        <div class="kanban-col-head"><h3>${escapeHtml(k)}</h3><span class="kc-count">${items.length}</span></div>
+        <div class="kanban-col-head"><h3>${escapeHtml(k)}</h3>
+          <span style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
+            ${equipGroupBy !== "situacao" && EQUIP_STATE.equipamentos.some(w => (w.obra || "SEM OBRA") === k) ? `<button class="btn btn-ghost btn-sm" data-export-equip-obra="${escapeHtml(k)}" title="Planilha formatada com todos os equipamentos desta obra" style="padding:2px 8px;font-size:.7rem;">⬇ Planilha</button>` : ""}
+            <span class="kc-count">${items.length}</span>
+          </span></div>
         <div class="kanban-col-body" data-group="${escapeHtml(k)}">
           ${items.map(w => `
             <div class="kanban-card" draggable="true" data-id="${w.id}">
@@ -3261,6 +3382,936 @@ document.getElementById("file-input-frota").addEventListener("change", async (e)
 });
 document.getElementById("frota-busca").addEventListener("input", renderFrotaLm);
 document.getElementById("frota-so-sem").addEventListener("change", renderFrotaLm);
+
+/* ---------- COMBUSTÍVEL (planilha "Controle de Abastecimento LM") ----------
+   Importa CADASTRO (código, unidade km/L ou L/h, meta, placa/série) e LANÇAMENTOS (data, código, obra, litros,
+   valor, leitura, rodado, alerta). O consumo do período é calculado aqui, do mesmo jeito do painel de abastecimento:
+   soma do rodado ÷ soma dos litros (km/L) ou litros ÷ horas (L/h), só com lançamentos que têm rodado e não têm "Erro".
+   Ligação com o Controle: automática pela placa/TAG/chassi; máquinas com código próprio são ligadas à mão
+   (guardado à parte, para não perder ao importar uma planilha nova). */
+// Onde fica guardado (Controle substitui a planilha v1.3):
+//  - cada lançamento é um documento da coleção "abastecimentos" (modo local: localStorage)
+//  - cadastro dos veículos (código, unidade, meta) em config/abastCadastro; ligações com o Quadro em config/abastVinculos
+const LS_KEY_ABAST_LANC = "consolidadoAbastLanc";
+const LS_KEY_ABAST_CAD = "consolidadoAbastCad";
+const LS_KEY_ABAST_VINC = "consolidadoAbastVinculos";
+const ABAST_FAROL = { verde: 0.95, amarelo: 0.85 };      // aba CONFIG da planilha v1.3
+const ABAST_SALTO = { "km/L": 2000, "L/h": 100 };          // salto máximo entre abastecimentos (CONFIG da v1.3)
+let ABAST_LANC = [];     // [{ id, dia, cod, obra, prod, orig, lei, lit, preco, val, posto, cnpj, mot, nf, obs, comb, ord, rodImp, alImp, fonte, criadoEm, criadoPor }]
+let ABAST_CAD = {};      // { COD: { d, t, u, m, o, p, s } }
+let ABAST_INFO = null;   // { arquivo, importadoEm } da última importação de histórico
+let ABAST = null;        // visão calculada: { cad, lanc: [[dia, cod, obra, litros, valor, leitura, rodado, alerta, comb, obj]] }
+let ABAST_VINC = {};     // { COD: { mid, eid } | { nenhum: true } }
+let abastCarregado = false;
+async function getAbastDoc(nome, lsKey) {
+  if (useFirebase) return withTimeout(async () => { const s = await fs.getDoc(fs.doc(db, "config", nome)); return s.exists() ? s.data() : null; });
+  return JSON.parse(localStorage.getItem(lsKey) || "null");
+}
+async function setAbastDoc(nome, lsKey, dados) {
+  if (useFirebase) return withTimeout(() => fs.setDoc(fs.doc(db, "config", nome), dados));
+  localStorage.setItem(lsKey, JSON.stringify(dados));
+}
+async function getAbastLancamentos() {
+  if (useFirebase) return withTimeout(async () => (await fs.getDocs(fs.collection(db, "abastecimentos"))).docs.map(d => ({ id: d.id, ...d.data() })), 60000);
+  return JSON.parse(localStorage.getItem(LS_KEY_ABAST_LANC) || "[]");
+}
+const novoIdAbast = () => useFirebase ? fs.doc(fs.collection(db, "abastecimentos")).id : cryptoId();
+// grava (cria/atualiza) e apaga lançamentos; no Firestore em lotes de até 450
+async function salvarAbastLancamentos(gravar = [], apagar = []) {
+  if (useFirebase) {
+    const ops = [...gravar.map(l => ["set", l]), ...apagar.map(id => ["del", id])];
+    for (let i = 0; i < ops.length; i += 450) {
+      const batch = fs.writeBatch(db);
+      ops.slice(i, i + 450).forEach(([op, x]) => {
+        if (op === "set") { const { id, ...dados } = x; batch.set(fs.doc(db, "abastecimentos", id), dados); }
+        else batch.delete(fs.doc(db, "abastecimentos", x));
+      });
+      await withTimeout(() => batch.commit(), 60000);
+    }
+  } else {
+    localStorage.setItem(LS_KEY_ABAST_LANC, JSON.stringify(ABAST_LANC));
+  }
+}
+let abastPromessa = null;
+function carregarAbast() { return abastPromessa ||= carregarAbastAgora(); }
+async function carregarAbastAgora() {
+  try { ABAST_LANC = await getAbastLancamentos(); } catch (e) { console.warn("Abastecimentos:", e); ABAST_LANC = []; }
+  try { ABAST_CAD = (await getAbastDoc("abastCadastro", LS_KEY_ABAST_CAD))?.cad || {}; } catch (e) { ABAST_CAD = {}; }
+  try { ABAST_INFO = await getAbastDoc("abastecimento", "consolidadoAbastInfo"); } catch (e) { ABAST_INFO = null; }
+  try { ABAST_VINC = (await getAbastDoc("abastVinculos", LS_KEY_ABAST_VINC))?.v || {}; } catch (e) { ABAST_VINC = {}; }
+  // sem os equipamentos carregados, nenhum código aparece ligado (acontecia ao abrir direto a aba Combustível)
+  if (!equipLoaded) { try { await reloadEquip(); } catch (e) { console.warn("Equipamentos (combustível):", e); } }
+  recalcularAbast();
+  abastCarregado = true;
+  renderCombustivel();
+}
+
+// Calcula rodado e alerta de cada lançamento. Os que vieram da planilha v1.3 mantêm o rodado/alerta de lá
+// (já tinham as correções feitas à mão); os lançados no Controle são calculados aqui, como a planilha fazia.
+function alertaAbastNovo(l, cad, anterior) {
+  const u = cad?.u;
+  if (!l.comb || !(u === "km/L" || u === "L/h")) return { rod: null, al: "" };
+  if (l.lei == null) return { rod: null, al: "Sem km/horímetro" };
+  if (!anterior) return { rod: null, al: "Primeiro lançamento do veículo" };
+  const rod = l.lei - anterior.lei;
+  if (rod <= 0) return { rod: null, al: "Erro: leitura menor ou igual à anterior" };
+  if (rod > (ABAST_SALTO[u] || Infinity)) return { rod: null, al: "Erro: salto suspeito de km/h" };
+  return { rod, al: "" };
+}
+function recalcularAbast() {
+  const ord = [...ABAST_LANC].sort((a, b) => a.dia - b.dia || (a.ord ?? a.criadoEm ?? 0) - (b.ord ?? b.criadoEm ?? 0));
+  const ultLeitura = {}; // última leitura conhecida de cada código
+  const linhas = ord.map(l => {
+    const cad = ABAST_CAD[l.cod];
+    let rod, al;
+    if (l.fonte === "v1.3") { rod = l.rodImp ?? null; al = l.alImp || ""; }
+    else ({ rod, al } = alertaAbastNovo(l, cad, ultLeitura[l.cod]));
+    if (l.comb && l.lei != null) ultLeitura[l.cod] = { lei: l.lei, dia: l.dia };
+    return [l.dia, l.cod, l.obra || "", l.lit || 0, l.val || 0, l.lei ?? null, rod, al, l.comb ? 1 : 0, l];
+  });
+  ABAST = { arquivo: ABAST_INFO?.arquivo || "", importadoEm: ABAST_INFO?.importadoEm || null, cad: ABAST_CAD, lanc: linhas };
+}
+const serialParaData = n => { const d = new Date(Math.round((n - 25569) * 86400000)); return new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()); };
+const numAbast = v => { if (typeof v === "number") return v; const s = String(v ?? "").trim(); if (!s) return null; const n = Number(s.replace(/\./g, "").replace(",", ".")); return isNaN(n) ? (isNaN(Number(s)) ? null : Number(s)) : n; };
+
+// Acha a linha de cabeçalho (a que tem "CÓDIGO") e devolve o índice de cada coluna pelo começo do título.
+function colunasAbast(rows) {
+  for (let i = 0; i < Math.min(rows.length, 20); i++) {
+    const up = (rows[i] || []).map(c => normNome(String(c ?? "")).replace(/\s+/g, " "));
+    if (!up.some(c => c.startsWith("CODIGO"))) continue;
+    const col = (...prefixos) => up.findIndex(c => prefixos.some(p => c.startsWith(p)));
+    return { linha: i, col };
+  }
+  return null;
+}
+function parsePlanilhaAbast(wb) {
+  const aba = nome => wb.Sheets[wb.SheetNames.find(n => normNome(n) === nome)];
+  const shCad = aba("CADASTRO"), shLan = aba("LANCAMENTOS");
+  if (!shCad || !shLan) throw new Error("Não achei as abas CADASTRO e LANÇAMENTOS. É a planilha \"Controle de Abastecimento LM\"?");
+  const toRows = sh => XLSX.utils.sheet_to_json(sh, { header: 1, defval: "", raw: true });
+
+  const rc = toRows(shCad), hc = colunasAbast(rc);
+  if (!hc) throw new Error("Aba CADASTRO sem a coluna CÓDIGO.");
+  const c = { cod: hc.col("CODIGO"), d: hc.col("DESCRICAO"), t: hc.col("TIPO"), u: hc.col("UNIDADE"), m: hc.col("META"), o: hc.col("OBRA"), p: hc.col("PLACA"), s: hc.col("SITUACAO"), f: hc.col("COMBUSTIVEL") };
+  const cad = {};
+  rc.slice(hc.linha + 1).forEach(r => {
+    const cod = String(r[c.cod] ?? "").trim().toUpperCase();
+    if (!cod) return;
+    cad[cod] = { d: String(r[c.d] ?? "").trim(), t: String(r[c.t] ?? "").trim(), u: String(r[c.u] ?? "").trim(),
+      m: numAbast(r[c.m]), o: String(r[c.o] ?? "").trim(), p: String(r[c.p] ?? "").trim(), s: String(r[c.s] ?? "").trim(),
+      f: c.f >= 0 ? String(r[c.f] ?? "").trim() : "" };
+  });
+
+  const rl = toRows(shLan), hl = colunasAbast(rl);
+  if (!hl) throw new Error("Aba LANÇAMENTOS sem a coluna CÓDIGO / PLACA.");
+  const l = { n: hl.col("N"), data: hl.col("DATA"), cod: hl.col("CODIGO"), obra: hl.col("OBRA"), prod: hl.col("PRODUTO"), orig: hl.col("ORIGEM"),
+    lit: hl.col("LITROS"), preco: hl.col("R$ / LITRO", "R$/LITRO"), val: hl.col("VALOR TOTAL"), lei: hl.col("KM / HORIMETRO", "KM/HORIMETRO"),
+    mot: hl.col("MOTORISTA"), nf: hl.col("NF"), posto: hl.col("LOCAL / POSTO", "LOCAL/POSTO"), obs: hl.col("OBSERVACAO"),
+    rod: hl.col("RODADO"), al: hl.col("ALERTA"), comb: hl.col("COMBUSTIVEL?") };
+  const txt = (r, i) => i >= 0 ? String(r[i] ?? "").trim() : "";
+  const lanc = [];
+  rl.slice(hl.linha + 1).forEach((r, k) => {
+    const cod = txt(r, l.cod).toUpperCase();
+    const dia = numAbast(r[l.data]);
+    if (!cod || !dia) return;
+    lanc.push({ dia: Math.floor(dia), ord: k, cod, obra: txt(r, l.obra), prod: txt(r, l.prod), orig: txt(r, l.orig),
+      lei: numAbast(r[l.lei]), lit: numAbast(r[l.lit]) || 0, preco: numAbast(r[l.preco]), val: numAbast(r[l.val]) || 0,
+      posto: txt(r, l.posto), cnpj: "", mot: txt(r, l.mot), nf: txt(r, l.nf), obs: txt(r, l.obs),
+      comb: l.comb >= 0 ? (txt(r, l.comb).toUpperCase() === "N" ? 0 : 1) : 1,
+      rodImp: numAbast(r[l.rod]), alImp: txt(r, l.al), fonte: "v1.3", numV13: numAbast(r[l.n]) });
+  });
+  return { cad, lanc };
+}
+
+// Equipamento do Controle com essa placa/TAG/chassi/nº de série: { aloc, mestre } (como na Frota LM)
+// Placa no padrão LLL9X99: nas posições que são sempre número, "O" vira 0 e "I" vira 1 (erro comum de digitação).
+const placaCanon = s => { const p = normPlaca(s); return p.length === 7 ? p.split("").map((ch, i) => [3, 5, 6].includes(i) ? ch.replace("O", "0").replace("I", "1") : ch).join("") : p; };
+function acharEquipPorPlaca(placa) {
+  const p = placaCanon(placa);
+  if (p.length < 5) return null;
+  const bate = obj => ["placa", "tag", "chassis"].some(k => placaCanon(obj[k]) === p)
+    || (p.length >= 7 && ["modelo", "marca", "tipo", "obs"].some(k => normPlaca(obj[k]).includes(p)));
+  const aloc = EQUIP_STATE.equipamentos.find(bate);
+  if (aloc) return { aloc, mestre: MESTRE.find(x => x.alocId === aloc.id) || null };
+  const m = MESTRE.find(bate);
+  return m ? { aloc: mestreAlocacao(m), mestre: m } : null;
+}
+function equipDoCodigoAbast(cod) {
+  const v = ABAST_VINC[cod];
+  if (v && v.nenhum) return { nenhum: true };
+  if (v) {
+    const mestre = v.mid ? MESTRE.find(x => x.id === v.mid) || null : null;
+    const aloc = mestre ? mestreAlocacao(mestre) : (v.eid ? EQUIP_STATE.equipamentos.find(x => x.id === v.eid) || null : null);
+    if (aloc || mestre) return { aloc, mestre, manual: true };
+  }
+  const cad = ABAST?.cad[cod];
+  for (const s of [cod, cad && cad.p]) { const r = s && acharEquipPorPlaca(s); if (r) return r; }
+  return null;
+}
+// Equipamentos com placa quase igual (só 1 caractere diferente): provável erro de digitação numa das planilhas.
+function placasParecidasAbast(cod) {
+  const p = placaCanon(cod);
+  if (p.length !== 7 || !/^[A-Z]{3}\d/.test(p)) return [];
+  const dif1 = q => q.length === 7 && q !== p && [...q].filter((ch, i) => ch !== p[i]).length === 1;
+  const achados = [];
+  EQUIP_STATE.equipamentos.forEach(a => { const q = placaCanon(a.placa) ; if (dif1(q)) { const m = MESTRE.find(x => x.alocId === a.id); achados.push({ v: m ? "m:" + m.id : "e:" + a.id, placa: a.placa, base: a, obra: a.obra || "SEM OBRA" }); } });
+  MESTRE.filter(m => !mestreAlocacao(m)).forEach(m => { if (dif1(placaCanon(m.placa))) achados.push({ v: "m:" + m.id, placa: m.placa, base: m, obra: "fora das obras" }); });
+  return achados;
+}
+// Obra da planilha de abastecimento x obra do Quadro (nomes diferentes para a mesma obra).
+// "157 - MG-930 (S. J. do Buriti)" -> tira o número do centro de custo e procura os apelidos abaixo.
+const ABAST_OBRA_APELIDOS = [
+  [/MG-?930|BURITI/, ["SJB", "AMG930", "AMG 930", "MG-930"]],
+  [/VIA 040/, ["VINCI 040", "VIA 040"]],
+  [/LAFAIETE/, ["LAFAIETE"]],
+  [/FELIXLANDIA|CAPITAO CUSTODIO/, ["FELIXLANDIA"]],
+  [/TEOFILO OTONI/, ["TEOFILO", "DNIT 116", "BR 116"]],
+];
+const OBRA_SEM_LOCAL = /FROTA DE CAMINHOES|SEM INFORMACAO|SEM OBRA/;
+function obraAbastBateQuadro(obraAbast, obraQuadro) {
+  const a = normNome(obraAbast).replace(/^\d+\s*-\s*/, ""), q = normNome(obraQuadro);
+  if (!a || !q) return true;
+  const ap = ABAST_OBRA_APELIDOS.find(([re]) => re.test(a));
+  const chaves = ap ? ap[1] : [a.replace(/\s*\(.*\)\s*/g, "").trim()];
+  return chaves.some(k => q.includes(normNome(k))) || obrasMatch(obraAbast, obraQuadro);
+}
+const ehGalaoAbast = (cod, cad) => /^(GAL|CRED|DIV|LAVAGEM)-/.test(cod) || /GALAO|DIVERSOS|A IDENTIFICAR/.test(normNome(cad?.t || ""));
+
+// Períodos: tudo, últimos 30 dias e cada mês que tem lançamento.
+function periodosAbast() {
+  const meses = [...new Set((ABAST?.lanc || []).map(r => { const d = serialParaData(r[0]); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; }))].sort().reverse();
+  const nomeMes = k => { const [a, m] = k.split("-"); return new Date(+a, +m - 1, 1).toLocaleDateString("pt-BR", { month: "short", year: "numeric" }).replace(". de ", "/").replace(" de ", "/"); };
+  return [["tudo", "Todo o período"], ["30", "Últimos 30 dias"], ...meses.map(k => [k, nomeMes(k)])];
+}
+function noPeriodoAbast(dia, periodo) {
+  if (periodo === "tudo") return true;
+  const d = serialParaData(dia);
+  if (periodo === "30") return (Date.now() - d.getTime()) / 86400000 <= 30;
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}` === periodo;
+}
+
+// Consumo de um código no período (mesma regra do painel de abastecimento).
+function consumoAbast(cod, linhas) {
+  const cad = ABAST.cad[cod] || {};
+  const u = cad.u === "L/h" ? "L/h" : (cad.u === "km/L" ? "km/L" : "");
+  const comb = linhas.filter(r => r[8]);
+  const litros = comb.reduce((s, r) => s + r[3], 0), valor = linhas.reduce((s, r) => s + r[4], 0);
+  const val = comb.filter(r => r[6] > 0 && r[3] > 0 && !/^ERRO/i.test(r[7]));
+  const rod = val.reduce((s, r) => s + r[6], 0), litV = val.reduce((s, r) => s + r[3], 0);
+  const consumo = u && rod > 0 && litV > 0 ? (u === "L/h" ? litV / rod : rod / litV) : null;
+  const meta = cad.m || null;
+  const razao = consumo && meta ? (u === "L/h" ? meta / consumo : consumo / meta) : null; // 1 = na meta; menor = gastando mais
+  let farol = "SEM DADOS";
+  if (razao !== null) farol = (razao > 1.6 || razao < 0.4) ? "VERIFICAR" : razao >= ABAST_FAROL.verde ? "VERDE" : razao >= ABAST_FAROL.amarelo ? "AMARELO" : "VERMELHO";
+  const acima = consumo && meta && farol !== "VERIFICAR" ? litV - (u === "L/h" ? meta * rod : rod / meta) : 0;
+  const ult = linhas[linhas.length - 1];
+  return { cod, cad, u, n: comb.length, litros, valor, rod, consumo, meta, razao, farol, acimaL: acima > 0 ? acima : 0,
+    obra: ult ? ult[2] : "", ultData: ult ? ult[0] : null };
+}
+
+const FAROL_COR = { VERDE: "#15803D", AMARELO: "#B45309", VERMELHO: "#DC2626", VERIFICAR: "#7C3AED", "SEM DADOS": "#888" };
+const FAROL_ORDEM = { VERMELHO: 0, AMARELO: 1, VERIFICAR: 2, VERDE: 3, "SEM DADOS": 4 };
+const fmtN = (v, d = 0) => v == null ? "" : v.toLocaleString("pt-BR", { minimumFractionDigits: d, maximumFractionDigits: d });
+
+// <select> para ligar o código a um equipamento: primeiro os do mesmo tipo (mesmo símbolo), depois os demais.
+function selectVincAbast(cod, cad) {
+  const simb = simboloEquipArquivo(cad.d) || simboloEquipArquivo(cad.t);
+  const opcoes = [];
+  EQUIP_STATE.equipamentos.forEach(a => { const m = MESTRE.find(x => x.alocId === a.id); opcoes.push({ v: m ? "m:" + m.id : "e:" + a.id, tipo: a.tipo, txt: `${a.tipo || ""} ${a.marca || ""} ${a.modelo || ""} · ${a.placa || a.tag || ""} · ${a.obra || "SEM OBRA"}` }); });
+  MESTRE.filter(m => !mestreAlocacao(m)).forEach(m => opcoes.push({ v: "m:" + m.id, tipo: m.tipo, txt: `${m.tipo || ""} ${m.marca || ""} ${m.modelo || ""} · ${m.placa || m.tag || ""} · fora das obras` }));
+  const limpa = o => o.txt.replace(/\s+/g, " ").replace(/ · ·/g, " ·").trim();
+  const mesmo = simb ? opcoes.filter(o => simboloEquipArquivo(o.tipo) === simb) : [];
+  const outros = opcoes.filter(o => !mesmo.includes(o));
+  const grupo = (rot, l) => l.length ? `<optgroup label="${rot}">${l.sort((a, b) => limpa(a).localeCompare(limpa(b))).map(o => `<option value="${o.v}">${escapeHtml(limpa(o))}</option>`).join("")}</optgroup>` : "";
+  return `<select data-abast-vinc="${escapeHtml(cod)}" style="max-width:260px;font-size:12px;">
+    <option value="">— ligar a um equipamento —</option>
+    <option value="nenhum">Não é equipamento do Controle (esconder)</option>
+    ${grupo("Mesmo tipo", mesmo)}${grupo("Outros equipamentos", outros)}</select>`;
+}
+
+function renderCombustivel() {
+  if (!document.getElementById("abast-body")) return;
+  if (!abastCarregado) { carregarAbast(); return; }
+  const info = document.getElementById("abast-info");
+  const selP = document.getElementById("abast-periodo");
+  const verLanc = abastView === "lancamentos", verPainel = abastView === "painel";
+  document.getElementById("abast-lanc-wrap").style.display = verLanc ? "" : "none";
+  document.getElementById("abast-consumo-wrap").style.display = abastView === "consumo" ? "" : "none";
+  document.getElementById("abast-painel-wrap").style.display = verPainel ? "" : "none";
+  document.getElementById("abast-painel-filtros").style.display = verPainel ? "flex" : "none";
+  document.getElementById("abast-busca").style.display = verPainel ? "none" : "";
+  ["abast-so-sem", "abast-galoes"].forEach(id => { document.getElementById(id).closest("label").style.display = abastView === "consumo" ? "" : "none"; });
+  document.querySelectorAll("[data-abast-view]").forEach(b => b.classList.toggle("active", b.dataset.abastView === abastView));
+  if (!ABAST || !ABAST.lanc?.length) {
+    info.textContent = "Nenhum abastecimento no Controle ainda. Importe o histórico da planilha v1.3 uma vez e depois lance os novos em + Lançar abastecimento.";
+    selP.innerHTML = ""; document.getElementById("abast-resumo").innerHTML = "";
+    document.getElementById("abast-body").innerHTML = `<tr><td colspan="10" class="empty-state">Sem abastecimentos ainda.</td></tr>`;
+    document.getElementById("abast-lanc-body").innerHTML = `<tr><td colspan="13" class="empty-state">Sem abastecimentos ainda.</td></tr>`;
+    return;
+  }
+  const dt = n => serialParaData(n).toLocaleDateString("pt-BR");
+  const noControle = ABAST_LANC.filter(l => l.fonte !== "v1.3").length;
+  info.innerHTML = `<strong>${ABAST.lanc.length}</strong> abastecimentos salvos, de ${dt(ABAST.lanc[0][0])} a ${dt(ABAST.lanc[ABAST.lanc.length - 1][0])}
+    · ${noControle} lançados no Controle${ABAST.arquivo ? ` · histórico importado de <strong>${escapeHtml(ABAST.arquivo)}</strong> em ${new Date(ABAST.importadoEm).toLocaleString("pt-BR")}` : ""}`;
+  const atual = selP.value || "tudo";
+  selP.innerHTML = periodosAbast().map(([v, t]) => `<option value="${v}"${v === atual ? " selected" : ""}>${escapeHtml(t)}</option>`).join("");
+  const periodo = selP.value;
+  if (verLanc) { renderAbastLancamentos(periodo); return; }
+  if (verPainel) { renderAbastPainel(periodo); return; }
+
+  const porCod = {};
+  ABAST.lanc.forEach(r => { if (noPeriodoAbast(r[0], periodo)) (porCod[r[1]] ||= []).push(r); });
+  const busca = normNome(document.getElementById("abast-busca").value);
+  const soSem = document.getElementById("abast-so-sem").checked;
+  const galoes = document.getElementById("abast-galoes").checked;
+
+  const itens = Object.keys(porCod).map(cod => ({ ...consumoAbast(cod, porCod[cod]), eq: equipDoCodigoAbast(cod) }))
+    .filter(x => !(x.eq && x.eq.nenhum) && (galoes || !ehGalaoAbast(x.cod, x.cad)));
+  const ligados = itens.filter(x => x.eq).length;
+  const visiveis = itens.filter(x => (!soSem || !x.eq) && (!busca || normNome([x.cod, x.cad.tag, x.cad.d, x.obra, x.eq?.aloc?.tipo, x.eq?.aloc?.obra, x.eq?.aloc?.modelo, x.eq?.mestre?.tipo].join(" ")).includes(busca)))
+    .sort((a, b) => FAROL_ORDEM[a.farol] - FAROL_ORDEM[b.farol] || b.litros - a.litros);
+
+  const conta = f => itens.filter(x => x.farol === f).length;
+  const chip = (txt, cor) => `<span style="border:1px solid ${cor};color:${cor};border-radius:12px;padding:2px 10px;font-weight:700;">${txt}</span>`;
+  const totL = itens.reduce((s, x) => s + x.litros, 0), totR = itens.reduce((s, x) => s + x.valor, 0), acima = itens.reduce((s, x) => s + x.acimaL, 0);
+  document.getElementById("abast-resumo").innerHTML = [
+    chip(`${fmtN(totL)} L`, "#0B83B2"), chip(`R$ ${fmtN(totR)}`, "#0B83B2"),
+    chip(`${conta("VERDE")} verde`, FAROL_COR.VERDE), chip(`${conta("AMARELO")} amarelo`, FAROL_COR.AMARELO), chip(`${conta("VERMELHO")} vermelho`, FAROL_COR.VERMELHO),
+    chip(`${conta("VERIFICAR")} verificar`, FAROL_COR.VERIFICAR), chip(`${conta("SEM DADOS")} sem dados`, FAROL_COR["SEM DADOS"]),
+    acima > 0 ? chip(`${fmtN(acima)} L acima da meta`, FAROL_COR.VERMELHO) : "",
+    `<span style="margin-left:auto;"><strong>${ligados}</strong> de ${itens.length} ligados a um equipamento do Controle</span>`
+  ].join("");
+
+  document.getElementById("abast-body").innerHTML = visiveis.map(x => {
+    const a = x.eq?.aloc, m = x.eq?.mestre, base = a || m;
+    const equipCel = base
+      ? `<div style="display:flex;align-items:center;gap:4px;">${iconeEquip(base.tipo, 22)}<div><strong>${escapeHtml([base.tipo, base.marca, base.modelo].filter(Boolean).join(" "))}</strong>
+          <div style="font-size:.7rem;">${a ? `<span class="obra-tag">${escapeHtml(a.obra || "SEM OBRA")}</span> ${escapeHtml(a.situacao || "")}` : "fora das obras"}
+          ${x.eq.manual ? ` · <a href="#" data-abast-desfaz="${escapeHtml(x.cod)}" style="font-size:.7rem;">desfazer ligação</a>` : ""}</div></div></div>`
+      : placasParecidasAbast(x.cod).map(s => `<div style="font-size:.72rem;margin-bottom:4px;background:#E0F2FE;color:#111;padding:3px 6px;border-radius:4px;">
+            Placa parecida no Controle: <strong>${escapeHtml(s.placa)}</strong> — ${escapeHtml([s.base.tipo, s.base.marca, s.base.modelo].filter(Boolean).join(" "))} · ${escapeHtml(s.obra)}
+            <button class="btn btn-ghost btn-sm" style="padding:1px 6px;font-size:.7rem;" data-abast-ligar="${escapeHtml(x.cod)}" data-valor="${s.v}">É este</button></div>`).join("")
+        + selectVincAbast(x.cod, x.cad);
+    const semLocal = a && OBRA_SEM_LOCAL.test(normNome(a.obra || "SEM OBRA"));
+    const obraDif = a && x.obra && !semLocal && !obraAbastBateQuadro(x.obra, a.obra || "");
+    const cor = FAROL_COR[x.farol];
+    return `<tr${base ? "" : ` style="background:#FFF8E1;"`}>
+      <td><strong>${escapeHtml(x.cod)}</strong>${x.cad.tag && normPlaca(x.cad.tag) !== normPlaca(x.cod) ? `<div style="font-size:.7rem;color:#0B83B2;font-weight:700;">TAG ${escapeHtml(x.cad.tag)}</div>` : ""}<div class="muted" style="font-size:.7rem;">${escapeHtml(x.cad.d || "")}</div></td>
+      <td>${equipCel}</td>
+      <td>${escapeHtml(x.obra)}${x.ultData ? `<div class="muted" style="font-size:.7rem;">último: ${dt(x.ultData)}</div>` : ""}${obraDif ? `<div style="font-size:.7rem;color:#B45309;font-weight:700;">≠ obra do Quadro — conferir</div>` : ""}${semLocal && x.obra ? `<div style="font-size:.7rem;color:#0B83B2;">no Quadro sem obra definida</div>` : ""}</td>
+      <td>${x.n}</td>
+      <td>${fmtN(x.litros)}</td>
+      <td>${fmtN(x.valor)}</td>
+      <td><strong>${x.consumo ? `${fmtN(x.consumo, 2)} ${x.u}` : "—"}</strong></td>
+      <td>${x.meta ? `${fmtN(x.meta, 2)} ${x.u}` : "—"}</td>
+      <td>${x.razao ? `${fmtN(x.razao * 100)}%` : "—"}</td>
+      <td><span style="color:${cor};font-weight:800;">● ${x.farol}</span>${x.acimaL > 0 ? `<div style="font-size:.7rem;color:${FAROL_COR.VERMELHO};">${fmtN(x.acimaL)} L acima da meta</div>` : ""}</td>
+    </tr>`;
+  }).join("") || `<tr><td colspan="10" class="empty-state">Nada encontrado.</td></tr>`;
+}
+
+/* ----- PAINEL (o "Painel da diretoria" do abastecimento, agora dentro do Controle) -----
+   Gasto, litros, abastecimentos e alertas do período; gasto por obra e por mês; lista de alertas para conferir;
+   e, escolhendo um veículo, o detalhe: preço do litro x média, consumo do último abastecimento x média e meta. */
+function renderAbastPainel(periodo) {
+  const dt = n => serialParaData(n).toLocaleDateString("pt-BR");
+  const selO = document.getElementById("abast-painel-obra"), selV = document.getElementById("abast-painel-veic");
+  const obraSel = selO.value, veicSel = selV.value;
+  const obras = [...new Set(ABAST.lanc.map(r => r[2]).filter(Boolean))].sort((a, b) => a.localeCompare(b, "pt-BR", { numeric: true }));
+  selO.innerHTML = `<option value="">Todas as obras</option>` + obras.map(o => `<option${o === obraSel ? " selected" : ""}>${escapeHtml(o)}</option>`).join("");
+  const codsObra = [...new Set(ABAST.lanc.filter(r => !obraSel || r[2] === obraSel).map(r => r[1]))].sort();
+  selV.innerHTML = `<option value="">Todos os veículos / equipamentos</option>` + codsObra.map(c => `<option value="${escapeHtml(c)}"${c === veicSel ? " selected" : ""}>${escapeHtml(c)} – ${escapeHtml(ABAST.cad[c]?.d || "")}</option>`).join("");
+
+  const R = ABAST.lanc.filter(r => noPeriodoAbast(r[0], periodo) && (!obraSel || r[2] === obraSel) && (!selV.value || r[1] === selV.value));
+  const gasto = R.reduce((s, r) => s + r[4], 0), litros = R.filter(r => r[8]).reduce((s, r) => s + r[3], 0);
+  // mesmas contas do painel antigo: abastecimento = combustível que não é compra de galão;
+  // alerta = o que precisa conferir ("Sem veículo" de galão e "primeiro lançamento" não contam)
+  const ehAlerta = r => r[7] && !/^(PRIMEIRO|SEM VEICULO)/i.test(normNome(r[7]));
+  const alertas = R.filter(ehAlerta);
+  const nAbast = R.filter(r => r[8] && !/^GAL-/.test(r[1])).length;
+  const card = (valor, rotulo, cor) => `<div class="panel" style="padding:12px 16px;min-width:170px;flex:1;"><div style="font-size:1.5rem;font-weight:800;${cor ? `color:${cor};` : ""}">${valor}</div><div class="muted" style="font-size:.78rem;">${rotulo}</div></div>`;
+  document.getElementById("abast-resumo").innerHTML = "";
+
+  // barras horizontais (uma série só, cor da marca; valor no fim da barra; dica ao passar o mouse)
+  const barras = (pares, fmt) => {
+    const max = Math.max(...pares.map(p => p[1]), 1);
+    return pares.map(([rot, v, dica]) => `<div title="${escapeHtml(dica || `${rot}: ${fmt(v)}`)}" style="display:grid;grid-template-columns:minmax(120px,38%) 1fr auto;gap:8px;align-items:center;margin:5px 0;font-size:.8rem;">
+      <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(rot)}</span>
+      <span style="height:12px;background:var(--bg-soft,#EEF2F6);border-radius:4px;overflow:hidden;"><span style="display:block;height:100%;width:${Math.max(1, v / max * 100)}%;background:#0B83B2;border-radius:0 4px 4px 0;"></span></span>
+      <strong style="white-space:nowrap;">${fmt(v)}</strong></div>`).join("") || `<div class="muted">Nada no período.</div>`;
+  };
+  const porObra = {}; R.forEach(r => { porObra[r[2] || "—"] = (porObra[r[2] || "—"] || 0) + r[4]; });
+  const porMes = {}; R.forEach(r => { const d = serialParaData(r[0]); const k = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; porMes[k] = (porMes[k] || 0) + r[4]; });
+  const nomeMes = k => { const [a, m] = k.split("-"); return new Date(+a, +m - 1, 1).toLocaleDateString("pt-BR", { month: "short", year: "numeric" }); };
+  const reais = v => `R$ ${fmtN(v)}`;
+
+  // detalhe do veículo escolhido
+  let detalhe = "";
+  if (selV.value) {
+    const c = selV.value, cad = ABAST.cad[c] || {}, u = cad.u;
+    const todos = ABAST.lanc.filter(r => r[1] === c);
+    const comb = todos.filter(r => r[8]);
+    const ult = comb[comb.length - 1];
+    const validos = rs => rs.filter(r => r[8] && r[6] > 0 && r[3] > 0 && !/^ERRO/i.test(r[7]));
+    const media = rs => { const v = validos(rs), rod = v.reduce((s, r) => s + r[6], 0), lit = v.reduce((s, r) => s + r[3], 0); return rod > 0 && lit > 0 ? (u === "L/h" ? lit / rod : rod / lit) : null; };
+    const item = (t, v) => `<div style="display:flex;justify-content:space-between;gap:10px;padding:4px 0;border-bottom:1px solid var(--border);font-size:.82rem;"><span class="muted">${t}</span><strong>${v}</strong></div>`;
+    let precoTxt = "—", consTxt = "—";
+    if (ult) {
+      const preco = ult[9].preco || (ult[3] ? ult[4] / ult[3] : null);
+      const mesmos = ABAST.lanc.filter(r => r[8] && r[9].prod === ult[9].prod && ult[0] - r[0] <= 30 && r[0] <= ult[0] && r[3] > 0);
+      const precoMed = mesmos.reduce((s, r) => s + r[4], 0) / (mesmos.reduce((s, r) => s + r[3], 0) || 1);
+      const acima = preco && precoMed && preco > precoMed * 1.02;
+      precoTxt = `R$ ${fmtN(preco, 2)} <span style="font-size:.72rem;font-weight:700;color:${acima ? FAROL_COR.VERMELHO : FAROL_COR.VERDE};">${acima ? "▲ acima da média" : "● na média ou abaixo"}</span>
+        <div class="muted" style="font-size:.7rem;font-weight:400;">${escapeHtml(ult[9].prod || "")} · ${dt(ult[0])} · ${escapeHtml(ult[9].posto || "")} · média de ${escapeHtml(ult[9].prod || "")} nos 30 dias anteriores: R$ ${fmtN(precoMed, 2)}</div>`;
+      const consUlt = ult[6] > 0 && !/^ERRO/i.test(ult[7]) ? (u === "L/h" ? ult[3] / ult[6] : ult[6] / ult[3]) : null;
+      const medAntes = media(comb.slice(0, -1));
+      if (consUlt) {
+        const pior = medAntes && (u === "L/h" ? consUlt > medAntes : consUlt < medAntes);
+        consTxt = `${fmtN(consUlt, 2)} ${u} <span style="font-size:.72rem;font-weight:700;color:${pior ? FAROL_COR.VERMELHO : FAROL_COR.VERDE};">${pior ? "■ pior que a média (gastando mais)" : "● na média ou melhor"}</span>
+          <div class="muted" style="font-size:.7rem;font-weight:400;">média do veículo antes deste: ${medAntes ? `${fmtN(medAntes, 2)} ${u}` : "—"}${cad.m ? ` · meta ${fmtN(cad.m, 2)}` : ""} · ${dt(ult[0])}: ${fmtN(ult[6])} ${u === "L/h" ? "h" : "km"} com ${fmtN(ult[3], 1)} L</div>`;
+      } else consTxt = `<span class="muted">${comb.filter(r => r[5] != null).length <= 1 ? "aguarda o 2º lançamento" : "sem leitura no último"}</span>`;
+    }
+    const comLei = comb.filter(r => r[5] != null);
+    const ultLei = comLei[comLei.length - 1];
+    const ii = consumoAbast(c, R);
+    const eq = equipDoCodigoAbast(c), base = eq && !eq.nenhum ? (eq.aloc || eq.mestre) : null;
+    detalhe = `<div class="panel" style="padding:14px 16px;margin-bottom:14px;">
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;">${base ? iconeEquip(base.tipo, 26) : ""}<div><strong style="font-size:1.05rem;">${escapeHtml(c)}</strong>
+        <span class="muted" style="font-size:.8rem;">${escapeHtml(cad.d || "")}${ult ? ` · ${escapeHtml(ult[2])}` : ""}${base ? ` · no Quadro: ${escapeHtml(eq.aloc ? eq.aloc.obra || "SEM OBRA" : "fora das obras")}` : ""}</span></div></div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px;">
+        <div>${item("Preço do litro no último abastecimento", precoTxt)}${item("Consumo no último abastecimento", consTxt)}</div>
+        <div>${item("Último abastecimento", ult ? dt(ult[0]) : "—")}${item(u === "L/h" ? "Último horímetro" : "Último km", ultLei ? `${fmtN(ultLei[5])} (${dt(ultLei[0])})` : "—")}
+          ${item("Consumo médio no período", ii.consumo ? `${fmtN(ii.consumo, 2)} ${u}` : "—")}${item("Média do veículo (tudo)", media(comb) ? `${fmtN(media(comb), 2)} ${u}` : "—")}
+          ${item("Meta do cadastro", cad.m ? `${fmtN(cad.m, 2)} ${u}` : "—")}${item("Farol no período", `<span style="color:${FAROL_COR[ii.farol]};">● ${ii.farol}</span>`)}
+          ${item("Combustível", escapeHtml(cad.f || ult?.[9].prod || "—"))}</div>
+      </div></div>`;
+  }
+
+  const listaAlertas = alertas.slice().reverse().slice(0, 150).map(r => {
+    const erro = /^ERRO/i.test(r[7]);
+    return `<div style="padding:7px 0;border-bottom:1px solid var(--border);font-size:.8rem;">
+      <span style="font-weight:800;color:${erro ? FAROL_COR.VERMELHO : FAROL_COR.AMARELO};">${erro ? "■ Erro" : "▲ Falta"}</span>
+      <strong>${escapeHtml(r[1])}</strong> · ${dt(r[0])} · ${escapeHtml(r[7].replace(/^Erro:\s*/i, ""))}
+      ${r[9].obs ? `<div class="muted" style="font-size:.72rem;">${escapeHtml(r[9].obs.slice(0, 180))}${r[9].obs.length > 180 ? "…" : ""}</div>` : ""}</div>`;
+  }).join("") || `<div class="muted">Nenhum alerta no período.</div>`;
+
+  document.getElementById("abast-painel-wrap").innerHTML = `
+    <div style="display:flex;flex-wrap:wrap;gap:10px;margin-bottom:14px;">
+      ${card(reais(gasto), "Gasto no período")}${card(fmtN(litros), "Litros de combustível")}${card(nAbast, "Abastecimentos")}${card(alertas.length, "Alertas para conferir", alertas.length ? FAROL_COR.VERMELHO : "")}
+    </div>
+    ${detalhe}
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:14px;">
+      <div class="panel" style="padding:12px 16px;"><div class="section-title" style="margin:0 0 6px;">Gasto por obra (R$)</div>
+        ${barras(Object.entries(porObra).sort((a, b) => b[1] - a[1]), reais)}</div>
+      <div class="panel" style="padding:12px 16px;"><div class="section-title" style="margin:0 0 6px;">Gasto por mês (R$)</div>
+        ${barras(Object.entries(porMes).sort((a, b) => a[0].localeCompare(b[0])).map(([k, v]) => [nomeMes(k), v]), reais)}</div>
+      <div class="panel" style="padding:12px 16px;grid-column:1/-1;max-height:520px;overflow:auto;"><div class="section-title" style="margin:0 0 6px;">Alertas — o que precisa de conferência</div>${listaAlertas}</div>
+    </div>`;
+}
+["abast-painel-obra", "abast-painel-veic"].forEach(id => document.getElementById(id).addEventListener("change", e => {
+  if (id === "abast-painel-obra") document.getElementById("abast-painel-veic").value = "";
+  renderCombustivel();
+}));
+
+// Exporta CADASTRO e LANÇAMENTOS no mesmo formato de colunas da planilha v1.3 (para quem ainda usa a planilha).
+async function exportarAbastPlanilha() {
+  await carregarAbast();
+  if (!ABAST || !ABAST.lanc.length) { toast("Nenhum abastecimento para exportar.", true); return; }
+  const data = n => serialParaData(n);
+  const cabCad = ["CÓDIGO (placa ou prefixo)", "DESCRIÇÃO / MODELO", "TIPO", "UNIDADE", "COMBUSTÍVEL", "META", "OBRA ATUAL", "SITUAÇÃO", "PLACA / Nº SÉRIE / CHASSI"];
+  const cad = Object.entries(ABAST.cad).sort(([a], [b]) => a.localeCompare(b)).map(([c, x]) => [c, x.d || "", x.t || "", x.u || "", x.f || "", x.m ?? "", x.o || "", x.s || "", x.p || ""]);
+  const cabLan = ["Nº", "DATA", "CÓDIGO / PLACA", "OBRA", "PRODUTO", "ORIGEM", "KM / HORÍMETRO", "LITROS", "R$ / LITRO", "VALOR TOTAL (R$)", "MOTORISTA / OPERADOR",
+    "NF / CUPOM", "LOCAL / POSTO", "CNPJ / PIX", "OBSERVAÇÃO", "TIPO", "UNIDADE", "COMBUSTÍVEL?", "RODADO (km ou h)", "CONSUMO DO ABASTEC.", "ALERTA", "META (referência)", "LANÇADO EM"];
+  const lan = ABAST.lanc.map((r, i) => {
+    const l = r[9], c = ABAST.cad[r[1]] || {};
+    const cons = r[8] && r[6] > 0 && r[3] > 0 ? (c.u === "L/h" ? r[3] / r[6] : r[6] / r[3]) : "";
+    return [i + 1, data(r[0]), r[1], r[2], l.prod || "", l.orig || "", r[5] ?? "", r[3], l.preco ?? (r[3] ? r[4] / r[3] : ""), r[4], l.mot || "", l.nf || "", l.posto || "", l.cnpj || "", l.obs || "",
+      c.t || "", c.u || "", r[8] ? "S" : "N", r[6] ?? "", cons, r[7] || "", c.m ?? "", l.fonte?.startsWith("v1.3") ? "planilha v1.3" : "Controle"];
+  });
+  const wb = XLSX.utils.book_new();
+  const wsL = XLSX.utils.aoa_to_sheet([cabLan, ...lan], { cellDates: true, dateNF: "dd/mm/yyyy" });
+  wsL["!cols"] = cabLan.map((h, i) => ({ wch: [5, 11, 14, 28, 12, 12, 12, 9, 9, 12, 20, 12, 24, 18, 40][i] || 14 }));
+  XLSX.utils.book_append_sheet(wb, wsL, "LANÇAMENTOS");
+  const wsC = XLSX.utils.aoa_to_sheet([cabCad, ...cad]);
+  wsC["!cols"] = cabCad.map((h, i) => ({ wch: [16, 36, 16, 8, 12, 8, 28, 10, 18][i] }));
+  XLSX.utils.book_append_sheet(wb, wsC, "CADASTRO");
+  XLSX.writeFile(wb, `controle-abastecimento-${new Date().toISOString().slice(0, 10)}.xlsx`);
+}
+document.getElementById("btn-export-abast").addEventListener("click", () => exportarAbastPlanilha().catch(err => toast("Erro ao exportar: " + err.message, true)));
+
+// Relatório "equipamentos por local": cada equipamento/veículo na obra do ÚLTIMO abastecimento do período,
+// no mesmo padrão do "Efetivo de Equipamentos LM", comparando com a obra que está no efetivo.
+async function gerarRelatorioLocalAbast() {
+  await carregarAbast();
+  if (!ABAST?.lanc?.length) { toast("Sem abastecimentos para o relatório.", true); return; }
+  const selP = document.getElementById("abast-periodo");
+  const periodo = selP.value || "tudo";
+  const nomePeriodo = selP.options[selP.selectedIndex]?.text || "Todo o período";
+  const porCod = {};
+  ABAST.lanc.forEach(r => { if (noPeriodoAbast(r[0], periodo)) (porCod[r[1]] ||= []).push(r); });
+  const hoje = new Date(); hoje.setHours(0, 0, 0, 0);
+  const itens = [];
+  Object.entries(porCod).forEach(([cod, linhas]) => {
+    const cad = ABAST.cad[cod] || {};
+    if (ehGalaoAbast(cod, cad)) return;
+    const eq = equipDoCodigoAbast(cod);
+    if (eq && eq.nenhum) return;
+    const comb = linhas.filter(r => r[8]);
+    const ult = (comb.length ? comb : linhas)[(comb.length ? comb : linhas).length - 1];
+    const comLeitura = comb.filter(r => r[5] != null);
+    const c = consumoAbast(cod, linhas);
+    const a = eq?.aloc, m = eq?.mestre, base = a || m;
+    const obraEf = a ? (a.obra || "SEM OBRA") : (m ? "FORA DAS OBRAS" : "");
+    let sit, corSit;
+    if (!base) { sit = "NÃO LIGADO AO EFETIVO"; corSit = "#888"; }
+    else if (OBRA_SEM_LOCAL.test(normNome(obraEf))) { sit = /FROTA/.test(normNome(obraEf)) ? "FROTA (roda entre obras)" : "SEM OBRA NO EFETIVO"; corSit = "#0B83B2"; }
+    else if (!a) { sit = "FORA DAS OBRAS NO EFETIVO"; corSit = "#B45309"; }
+    else if (obraAbastBateQuadro(ult[2], obraEf)) { sit = "CONFERE"; corSit = "#15803D"; }
+    else { sit = "OBRA DIFERENTE"; corSit = "#DC2626"; }
+    const dias = Math.round((hoje - serialParaData(ult[0])) / 86400000);
+    itens.push({ cod, cad, base, obra: ult[2] || "SEM OBRA INFORMADA", dia: ult[0], dias, lei: comLeitura.length ? comLeitura[comLeitura.length - 1][5] : null,
+      u: c.u, consumo: c.consumo, litros: c.litros, valor: c.valor, obraEf, sit, corSit,
+      tipo: base?.tipo || cad.d || cad.t || "", equip: base ? [base.marca, base.modelo].filter(x => x && x !== "-" && x !== "N/A").join(" ") : "",
+      placa: base ? (a ? placaEquipRel(a) : (m.placa || m.tag || "")).replace(/^\s*(N\/?A|-|—)\s*$/i, "") : (cad.p && cad.p !== cod ? cad.p : (/^[A-Z]{3}-?\d[A-Z0-9]\d{2}$/.test(cod) ? cod : "")),
+      prop: base ? (a ? proprietarioEquipRel(a) : (m.proprietario || "")) : "", ehEquip: cad.u === "L/h" });
+  });
+  if (!itens.length) { toast("Nenhum equipamento abasteceu no período escolhido.", true); return; }
+  const byObra = {};
+  itens.forEach(x => (byObra[x.obra] ||= []).push(x));
+  const obras = Object.keys(byObra).sort((a, b) => a.localeCompare(b, "pt-BR", { numeric: true }));
+  const conta = s => itens.filter(x => x.sit === s).length;
+  const nEquip = itens.filter(x => x.ehEquip).length;
+  const ligados = itens.filter(x => x.base).length;
+  const dt = n => serialParaData(n).toLocaleDateString("pt-BR");
+  let rows = "";
+  obras.forEach(obra => {
+    const l = byObra[obra].sort((a, b) => (b.ehEquip - a.ehEquip) || normNome(a.tipo).localeCompare(normNome(b.tipo)) || a.cod.localeCompare(b.cod));
+    rows += `<tr class="grp"><td colspan="10">${escapeHtml(obra)}</td></tr>`;
+    l.forEach(x => {
+      const tag = x.cad.tag && normPlaca(x.cad.tag) !== normPlaca(x.cod) ? `<div style="color:#0B83B2;font-size:8.5px;">TAG ${escapeHtml(x.cad.tag)}</div>` : "";
+      rows += `<tr>
+        <td><span class="tipo-cel">${iconeEquip(x.tipo, 16, true)}<span>${escapeHtml(x.tipo)}</span></span></td>
+        <td>${escapeHtml(x.equip)}</td>
+        <td style="font-weight:700;">${escapeHtml(x.cod)}${tag}</td>
+        <td style="white-space:nowrap;font-weight:700;">${escapeHtml(x.placa)}</td>
+        <td>${escapeHtml(x.prop)}</td>
+        <td style="white-space:nowrap;${x.dias > 20 ? "color:#DC2626;font-weight:700;" : ""}">${dt(x.dia)}<div style="font-size:8.5px;">há ${x.dias} dia${x.dias === 1 ? "" : "s"}</div></td>
+        <td style="white-space:nowrap;">${x.lei != null ? fmtN(x.lei) + (x.u === "L/h" ? " h" : x.u === "km/L" ? " km" : "") : "—"}</td>
+        <td style="white-space:nowrap;">${x.consumo ? `${fmtN(x.consumo, 2)} ${x.u}` : "—"}<div style="font-size:8.5px;">${fmtN(x.litros)} L</div></td>
+        <td>${escapeHtml(x.obraEf || "—")}</td>
+        <td style="color:${x.corSit};font-weight:700;">${escapeHtml(x.sit)}</td>
+      </tr>`;
+    });
+    const eqs = l.filter(x => x.ehEquip).length;
+    rows += `<tr class="tot"><td colspan="2"><strong>TOTAL ${escapeHtml(obra)}</strong></td><td><strong>${l.length}</strong></td><td><strong>Equip.:</strong></td><td><strong>${eqs}</strong></td><td><strong>Veículos:</strong></td><td><strong>${l.length - eqs}</strong></td><td colspan="3"><strong>R$ ${fmtN(l.reduce((s, x) => s + x.valor, 0))}</strong></td></tr>`;
+  });
+  const resumo = obras.map(o => { const l = byObra[o]; const e = l.filter(x => x.ehEquip).length;
+    return `<tr><td>${escapeHtml(o)}</td><td>${e || ""}</td><td>${l.length - e || ""}</td><td><strong>${l.length}</strong></td><td>${fmtN(l.reduce((s, x) => s + x.litros, 0))}</td><td>R$ ${fmtN(l.reduce((s, x) => s + x.valor, 0))}</td><td style="color:#DC2626;">${l.filter(x => x.sit === "OBRA DIFERENTE").length || ""}</td></tr>`; }).join("");
+  const logoUrl = new URL("logo-lm.png", location.href).href, logoPdcaUrl = new URL("logo-pdca.png", location.href).href;
+  const html = `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Equipamentos por local (combustível)</title>
+<style>
+  *{box-sizing:border-box;} body{font-family:Arial,Helvetica,sans-serif;font-size:11px;color:#111;margin:0;padding:10px;}
+  .header{border:2px solid #111;padding:10px 14px;background:#fff;}
+  .header-top{display:flex;align-items:center;gap:14px;margin-bottom:8px;}
+  .header img{width:48px;flex-shrink:0;} .header img.logo-pdca{width:56px;}
+  .header .title{font-size:15px;font-weight:800;text-align:center;flex:1;} .header .title small{display:block;font-size:10px;font-weight:400;margin-top:4px;}
+  .header .stats div{margin:3px 0;font-size:10.5px;} .header .stats b{margin-right:4px;}
+  table{width:100%;border-collapse:collapse;margin-bottom:16px;table-layout:fixed;}
+  th,td{border:1px solid #999;padding:4px 5px;font-size:10px;text-align:left;overflow-wrap:break-word;line-height:1.3;vertical-align:middle;}
+  thead{display:table-header-group;} thead .header-row th{padding:0;border:none;background:none;}
+  thead .colhead-row th{background:#0B83B2;color:#fff;text-transform:uppercase;font-size:9px;}
+  tr{page-break-inside:avoid;} tr.grp{page-break-after:avoid;}
+  tr.grp td{background:#DCEEF6;font-weight:800;text-align:center;} tr.tot td{background:#EDEFF2;}
+  h2{font-size:13px;margin:16px 0 8px;}
+  .tipo-cel{display:flex;align-items:center;gap:4px;} .tipo-cel > span{min-width:0;overflow-wrap:anywhere;}
+  .tipo-cel img{margin-right:0 !important;flex-shrink:0;border:1px solid #ddd;}
+  *{-webkit-print-color-adjust:exact;print-color-adjust:exact;}
+  .no-print{margin-top:10px;}
+  @media print{ .no-print{display:none;} @page{size:A4 landscape;margin:8mm;} }
+</style></head><body>
+  <table>
+    <colgroup><col style="width:14%"><col style="width:13%"><col style="width:10%"><col style="width:8%"><col style="width:11%"><col style="width:8%"><col style="width:8%"><col style="width:8%"><col style="width:10%"><col style="width:10%"></colgroup>
+    <thead>
+      <tr class="header-row"><th colspan="10"><div class="header">
+        <div class="header-top"><img src="${logoUrl}" alt="LM">
+          <div class="title">EQUIPAMENTOS POR LOCAL — CONTROLE DE COMBUSTÍVEL<small>Obra do último abastecimento · Período: ${escapeHtml(nomePeriodo)} · Gerado em ${new Date().toLocaleDateString("pt-BR")}</small></div>
+          <img class="logo-pdca" src="${logoPdcaUrl}" alt="PDCA"></div>
+        <div class="stats">
+          <div><b>Abasteceram no período</b> ${itens.length} &nbsp; <b>Equipamentos</b> ${nEquip} &nbsp; <b>Veículos</b> ${itens.length - nEquip} &nbsp; <b>Obras</b> ${obras.length} &nbsp; <b>Ligados ao efetivo</b> ${ligados}</div>
+          <div><b style="color:#15803D;">Obra confere</b> ${conta("CONFERE")} &nbsp; <b style="color:#DC2626;">Obra diferente do efetivo</b> ${conta("OBRA DIFERENTE")} &nbsp; <b style="color:#B45309;">Fora das obras no efetivo</b> ${conta("FORA DAS OBRAS NO EFETIVO")} &nbsp; <b style="color:#0B83B2;">Frota / sem obra</b> ${conta("FROTA (roda entre obras)") + conta("SEM OBRA NO EFETIVO")} &nbsp; <b style="color:#888;">Não ligados</b> ${conta("NÃO LIGADO AO EFETIVO")}</div>
+        </div></div></th></tr>
+      <tr class="colhead-row"><th>Tipo</th><th>Marca / Modelo</th><th>Código / TAG</th><th>Placa</th><th>Proprietário / Locador</th><th>Último abast.</th><th>Km / Horím.</th><th>Consumo</th><th>Obra no efetivo</th><th>Situação</th></tr>
+    </thead>
+    <tbody>${rows}</tbody>
+  </table>
+  <h2>Resumo por obra (pelo combustível)</h2>
+  <table>
+    <colgroup><col style="width:34%"><col style="width:10%"><col style="width:10%"><col style="width:10%"><col style="width:12%"><col style="width:14%"><col style="width:10%"></colgroup>
+    <thead><tr class="colhead-row"><th>Obra</th><th>Equipamentos</th><th>Veículos</th><th>Total</th><th>Litros</th><th>Valor</th><th>Obra diferente</th></tr></thead>
+    <tbody>${resumo}<tr class="tot"><td><strong>Total</strong></td><td><strong>${nEquip}</strong></td><td><strong>${itens.length - nEquip}</strong></td><td><strong>${itens.length}</strong></td><td><strong>${fmtN(itens.reduce((s, x) => s + x.litros, 0))}</strong></td><td><strong>R$ ${fmtN(itens.reduce((s, x) => s + x.valor, 0))}</strong></td><td><strong>${conta("OBRA DIFERENTE")}</strong></td></tr></tbody>
+  </table>
+  <button class="no-print" onclick="window.print()" style="padding:10px 16px;font-size:13px;cursor:pointer;">Imprimir / Salvar PDF</button>
+</body></html>`;
+  const win = window.open("", "_blank");
+  if (!win) { toast("Seu navegador bloqueou a janela do relatório. Permita pop-ups para este site.", true); return; }
+  win.document.open(); win.document.write(html); win.document.close();
+  const imgs = [...win.document.images].filter(i => !i.complete);
+  const prontas = Promise.all(imgs.map(i => new Promise(r => { i.onload = i.onerror = r; })));
+  Promise.race([prontas, new Promise(r => setTimeout(r, 5000))]).then(() => setTimeout(() => { win.focus(); win.print(); }, 200));
+}
+document.getElementById("btn-rel-local-abast").addEventListener("click", () => gerarRelatorioLocalAbast().catch(err => { console.error(err); toast("Erro no relatório: " + err.message, true); }));
+
+// Lista dos lançamentos do período (mais recentes primeiro), com rodado, consumo do abastecimento e alerta.
+let abastView = "painel";
+function renderAbastLancamentos(periodo) {
+  const busca = normNome(document.getElementById("abast-busca").value);
+  const dt = n => serialParaData(n).toLocaleDateString("pt-BR");
+  const linhas = ABAST.lanc.filter(r => noPeriodoAbast(r[0], periodo)
+    && (!busca || normNome([r[1], r[2], r[9].posto, r[9].prod, r[9].mot, r[9].obs, ABAST.cad[r[1]]?.d].join(" ")).includes(busca))).reverse();
+  const totL = linhas.filter(r => r[8]).reduce((s, r) => s + r[3], 0), totR = linhas.reduce((s, r) => s + r[4], 0);
+  const erros = linhas.filter(r => /^ERRO/i.test(r[7])).length, faltas = linhas.filter(r => /^SEM KM/i.test(r[7])).length;
+  const chip = (txt, cor) => `<span style="border:1px solid ${cor};color:${cor};border-radius:12px;padding:2px 10px;font-weight:700;">${txt}</span>`;
+  document.getElementById("abast-resumo").innerHTML = [chip(`${linhas.length} lançamentos`, "#0B83B2"), chip(`${fmtN(totL)} L`, "#0B83B2"), chip(`R$ ${fmtN(totR)}`, "#0B83B2"),
+    erros ? chip(`${erros} com erro`, FAROL_COR.VERMELHO) : "", faltas ? chip(`${faltas} sem km/horímetro`, FAROL_COR.AMARELO) : ""].join("");
+  const MAX = 400;
+  document.getElementById("abast-lanc-body").innerHTML = linhas.slice(0, MAX).map(r => {
+    const l = r[9], cad = ABAST.cad[r[1]] || {}, u = cad.u;
+    const cons = r[6] > 0 && r[3] > 0 && r[8] ? (u === "L/h" ? r[3] / r[6] : r[6] / r[3]) : null;
+    const corAl = /^ERRO/i.test(r[7]) ? FAROL_COR.VERMELHO : r[7] ? FAROL_COR.AMARELO : "";
+    return `<tr>
+      <td style="white-space:nowrap;">${dt(r[0])}</td>
+      <td><strong>${escapeHtml(r[1])}</strong><div class="muted" style="font-size:.68rem;">${escapeHtml(cad.d || "")}</div></td>
+      <td style="font-size:.78rem;">${escapeHtml(r[2])}</td>
+      <td style="font-size:.78rem;">${escapeHtml(l.prod || "")}${l.orig && l.orig !== "Posto" ? `<div class="muted" style="font-size:.68rem;">${escapeHtml(l.orig)}</div>` : ""}</td>
+      <td>${r[5] != null ? fmtN(r[5]) : "—"}</td>
+      <td>${r[6] > 0 ? fmtN(r[6]) + (u === "L/h" ? " h" : " km") : "—"}</td>
+      <td>${fmtN(r[3], 1)}</td>
+      <td>${l.preco ? fmtN(l.preco, 2) : (r[3] ? fmtN(r[4] / r[3], 2) : "")}</td>
+      <td>${fmtN(r[4], 2)}</td>
+      <td>${cons ? `${fmtN(cons, 2)} ${u}` : "—"}</td>
+      <td style="font-size:.74rem;${corAl ? `color:${corAl};font-weight:700;` : ""}">${escapeHtml(r[7])}</td>
+      <td style="font-size:.74rem;">${escapeHtml(l.posto || "")}</td>
+      <td><button class="btn btn-ghost btn-sm" data-abast-editar="${escapeHtml(l.id)}">Editar</button></td>
+    </tr>`;
+  }).join("") + (linhas.length > MAX ? `<tr><td colspan="13" class="empty-state">Mostrando os ${MAX} mais recentes de ${linhas.length}. Use o período ou a busca para ver os outros.</td></tr>` : "")
+    || `<tr><td colspan="13" class="empty-state">Nenhum lançamento no período.</td></tr>`;
+}
+document.querySelectorAll("[data-abast-view]").forEach(b => b.addEventListener("click", () => { abastView = b.dataset.abastView; renderCombustivel(); }));
+document.getElementById("abast-lanc-body").addEventListener("click", e => {
+  const b = e.target.closest("[data-abast-editar]");
+  if (b) abrirModalAbast(ABAST_LANC.find(l => l.id === b.dataset.abastEditar));
+});
+
+/* ----- Lançar / editar abastecimento (modelo "DADOS PARA PAGAMENTO DE ABASTECIMENTO") ----- */
+let abastEditando = null;
+const dataParaSerial = s => { const [a, m, d] = s.split("-").map(Number); return Math.round((Date.UTC(a, m - 1, d) / 86400000) + 25569); };
+const serialParaISO = n => { const d = serialParaData(n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+// Número digitado: "6,49" / "1.234,5" (padrão brasileiro) ou "6.49". KM/horímetro: ponto é milhar ("43.359").
+const numCampo = id => {
+  const s = document.getElementById(id).value.trim().replace(/\s|R\$/g, "");
+  if (!s) return null;
+  let n;
+  if (s.includes(",")) n = Number(s.replace(/\./g, "").replace(",", "."));
+  else if (id === "ab-lei") n = Number(s.replace(/\./g, ""));
+  else n = Number(s);
+  return isNaN(n) ? null : n;
+};
+function abrirModalAbast(lanc) {
+  if (!requireUnlock()) return;
+  abastEditando = lanc || null;
+  const f = id => document.getElementById(id);
+  const hj = new Date();
+  const hojeISO = `${hj.getFullYear()}-${String(hj.getMonth() + 1).padStart(2, "0")}-${String(hj.getDate()).padStart(2, "0")}`;
+  // listas de apoio: códigos do cadastro, obras e postos já usados
+  f("ab-cod-list").innerHTML = Object.entries(ABAST_CAD).sort(([a], [b]) => a.localeCompare(b)).map(([c, x]) => `<option value="${escapeHtml(c)}">${escapeHtml(x.d || "")}</option>`).join("");
+  const usados = k => [...new Set(ABAST_LANC.map(l => l[k]).filter(Boolean))].sort();
+  f("ab-obra-list").innerHTML = usados("obra").map(o => `<option value="${escapeHtml(o)}">`).join("");
+  f("ab-posto-list").innerHTML = usados("posto").map(o => `<option value="${escapeHtml(o)}">`).join("");
+  const l = lanc || {};
+  f("abast-modal-title").textContent = lanc ? "Editar abastecimento" : "Lançar abastecimento";
+  f("ab-data").value = l.dia ? serialParaISO(l.dia) : hojeISO;
+  f("ab-obra").value = l.obra || "";
+  f("ab-cod").value = l.cod || "";
+  f("ab-prod").value = l.prod || "Diesel S10";
+  f("ab-orig").value = l.orig || "Posto";
+  const num = (v, d) => v == null ? "" : fmtN(v, d);
+  f("ab-lei").value = num(l.lei, 0).replace(/\./g, "");
+  f("ab-lit").value = num(l.lit, 2);
+  f("ab-preco").value = l.preco ? fmtN(l.preco, 4).replace(/0+$/, "").replace(/,$/, ",00") : "";
+  f("ab-val").value = num(l.val, 2);
+  ["posto", "cnpj", "mot", "nf", "obs"].forEach(k => { f("ab-" + k).value = l[k] || ""; });
+  f("ab-novo-desc").value = ""; f("ab-novo-meta").value = ""; f("ab-novo-u").value = "km/L";
+  f("ab-colar").value = ""; f("ab-colar-info").innerHTML = "";
+  f("ab-colar-box").style.display = lanc ? "none" : "";
+  f("btn-delete-abast").style.display = lanc ? "" : "none";
+  f("btn-save-abast-novo").style.display = lanc ? "none" : "";
+  atualizarConferenciaAbast();
+  document.getElementById("modal-abast").classList.add("open");
+  setTimeout(() => f(lanc ? "ab-lit" : "ab-colar").focus(), 50);
+}
+// Conferência automática enquanto digita (como o robô faria): cadastro, conta, último abastecimento, rodado e consumo x meta.
+function atualizarConferenciaAbast() {
+  const f = id => document.getElementById(id);
+  const cod = f("ab-cod").value.trim().toUpperCase();
+  const cad = ABAST_CAD[cod] || Object.entries(ABAST_CAD).find(([c]) => placaCanon(c) === placaCanon(cod))?.[1];
+  const codCad = ABAST_CAD[cod] ? cod : Object.keys(ABAST_CAD).find(c => placaCanon(c) === placaCanon(cod));
+  f("ab-novo-box").style.display = cod && !cad ? "" : "none";
+  const u = cad ? cad.u : f("ab-novo-u").value;
+  f("ab-lei-label").textContent = u === "L/h" ? "Horímetro" : u === "km/L" ? "KM (hodômetro)" : "KM / horímetro";
+  const eq = codCad ? equipDoCodigoAbast(codCad) : (cod ? (() => { const r = acharEquipPorPlaca(cod); return r; })() : null);
+  const base = eq && !eq.nenhum ? (eq.aloc || eq.mestre) : null;
+  f("ab-cod-info").innerHTML = !cod ? "" : cad
+    ? `✔ ${codCad !== cod ? `cadastrado como <strong>${escapeHtml(codCad)}</strong> · ` : ""}${escapeHtml(cad.d || "")} · ${escapeHtml(u || "")}${cad.m ? ` · meta ${fmtN(cad.m, 2)} ${u}` : ""}${base ? ` · no Quadro: ${escapeHtml([base.tipo, base.modelo].filter(Boolean).join(" "))} (${escapeHtml(eq.aloc ? eq.aloc.obra || "SEM OBRA" : "fora das obras")})` : ""}`
+    : `<span style="color:#B45309;font-weight:700;">Código/placa não está no cadastro de abastecimento.</span>${base ? ` No Quadro: ${escapeHtml([base.tipo, base.modelo].filter(Boolean).join(" "))}` : ""}`;
+  if (cod && !f("ab-obra").value && eq?.aloc?.obra && !abastEditando) { /* não preenche a obra sozinho: obra do pedido manda */ }
+
+  const lit = numCampo("ab-lit"), preco = numCampo("ab-preco"), val = numCampo("ab-val"), lei = numCampo("ab-lei");
+  const linhas = [];
+  if (lit && preco) {
+    const conta = lit * preco;
+    if (!val) linhas.push(`Valor total calculado: <strong>R$ ${fmtN(conta, 2)}</strong> (${fmtN(lit, 2)} × ${fmtN(preco, 4)})`);
+    else if (Math.abs(conta - val) > Math.max(1, val * 0.005)) linhas.push(`<span style="color:#DC2626;font-weight:700;">Valor não confere:</span> ${fmtN(lit, 2)} × ${fmtN(preco, 4)} = R$ ${fmtN(conta, 2)}, informado R$ ${fmtN(val, 2)}`);
+    else linhas.push(`✔ Valor confere (${fmtN(lit, 2)} × ${fmtN(preco, 4)} = R$ ${fmtN(conta, 2)})`);
+  }
+  const codRef = codCad || cod;
+  if (codRef && ABAST) {
+    const dia = f("ab-data").value ? dataParaSerial(f("ab-data").value) : null;
+    // mesmo veículo, mesma data e litros quase iguais: provavelmente já foi lançado
+    const repetido = dia && lit ? ABAST_LANC.find(l => l !== abastEditando && l.cod === codRef && l.dia === dia && Math.abs((l.lit || 0) - lit) < 0.5) : null;
+    if (repetido) linhas.push(`<span style="color:#DC2626;font-weight:700;">⚠ Parece já lançado:</span> ${codRef} em ${serialParaData(repetido.dia).toLocaleDateString("pt-BR")} com ${fmtN(repetido.lit, 3)} L, R$ ${fmtN(repetido.val, 2)}${repetido.fonte?.startsWith("v1.3") ? " (veio da planilha v1.3)" : ""}. Não salve de novo.`);
+    const ant = ABAST.lanc.filter(r => r[1] === codRef && r[8] && r[9] !== abastEditando && (!dia || r[0] <= dia)).pop();
+    const antLei = ABAST.lanc.filter(r => r[1] === codRef && r[8] && r[5] != null && r[9] !== abastEditando && (!dia || r[0] <= dia)).pop();
+    if (ant) linhas.push(`Último abastecimento: ${serialParaData(ant[0]).toLocaleDateString("pt-BR")} · ${fmtN(ant[3], 1)} L ${escapeHtml(ant[9].prod || "")} · ${escapeHtml(ant[2])}${ant[9].posto ? " · " + escapeHtml(ant[9].posto) : ""}${ant[5] != null ? ` · ${u === "L/h" ? "horímetro" : "km"} ${fmtN(ant[5])}` : ""}`);
+    else linhas.push("Primeiro abastecimento deste código no Controle.");
+    const ehComb = !["ARLA 32", "Outros"].includes(f("ab-prod").value);
+    if (ehComb && (u === "km/L" || u === "L/h")) {
+      if (lei == null) linhas.push(`<span style="color:#B45309;font-weight:700;">Sem ${u === "L/h" ? "horímetro" : "km"}</span> — pela regra, libera só 50%.`);
+      else if (antLei) {
+        const rod = lei - antLei[5];
+        if (rod <= 0) linhas.push(`<span style="color:#DC2626;font-weight:700;">Leitura menor ou igual à anterior</span> (${fmtN(antLei[5])}).`);
+        else if (rod > ABAST_SALTO[u]) linhas.push(`<span style="color:#DC2626;font-weight:700;">Salto suspeito:</span> ${fmtN(rod)} ${u === "L/h" ? "h" : "km"} desde o último — faltam abastecimentos?`);
+        else {
+          linhas.push(`Rodado desde o último: <strong>${fmtN(rod)} ${u === "L/h" ? "h" : "km"}</strong>`);
+          if (lit) {
+            const cons = u === "L/h" ? lit / rod : rod / lit;
+            const meta = cad?.m;
+            const razao = meta ? (u === "L/h" ? meta / cons : cons / meta) : null;
+            const fora = razao && (razao < ABAST_FAROL.amarelo || razao > 1.6);
+            linhas.push(`Consumo: <strong>${fmtN(cons, 2)} ${u}</strong>${meta ? ` · meta ${fmtN(meta, 2)} ${u} (${fmtN(razao * 100)}%)` : ""}`
+              + (fora ? ` <span style="color:#DC2626;font-weight:700;">fora do padrão</span> — pela regra, libera só 50%.` : meta ? " ✔" : ""));
+          }
+        }
+      }
+    }
+  }
+  f("ab-conferencia").innerHTML = linhas.length ? `<div style="background:var(--bg-soft,#F1F5F9);color:inherit;border-radius:8px;padding:8px 10px;"><strong>Conferência</strong><br>${linhas.join("<br>")}</div>` : "";
+}
+["ab-cod", "ab-lit", "ab-preco", "ab-val", "ab-lei", "ab-data", "ab-prod", "ab-novo-u"].forEach(id => document.getElementById(id).addEventListener("input", atualizarConferenciaAbast));
+["ab-prod", "ab-novo-u"].forEach(id => document.getElementById(id).addEventListener("change", atualizarConferenciaAbast));
+document.getElementById("btn-novo-abast").addEventListener("click", () => { carregarAbast().then(() => abrirModalAbast(null)); });
+
+// Lê a mensagem "DADOS PARA PAGAMENTO DE ABASTECIMENTO" do WhatsApp e preenche o formulário.
+// Ex.: DATA:12/12/2026 · OBRA::157 · EQUIPAMENTO:OROCH · PLACA:QPV4A59 · LITROS:45.405 · VALOR UNITÁRIO:5.99 ·
+//      VALOR TOTAL:271.98 · Km:142854 · NOME DO POSTO:... · CNPJ:... · PIX:...
+function lerMensagemAbast(texto) {
+  const campos = {};
+  texto.split(/\r?\n/).forEach(linha => {
+    const m = linha.match(/^\s*[*_]*([^:]+?)[*_]*\s*:+\s*(.*?)\s*$/);
+    if (!m) return;
+    const k = normNome(m[1]).replace(/\s+/g, " ").trim(), v = m[2].replace(/^[*_]+|[*_]+$/g, "").trim();
+    if (v && !(k in campos)) campos[k] = v;
+  });
+  const pega = (...chaves) => { for (const c of chaves) { const k = Object.keys(campos).find(x => x === c || x.startsWith(c)); if (k) return campos[k]; } return ""; };
+  // valores da mensagem: "45.405" e "5.99" usam ponto como decimal (como na bomba); "1.234,56" também é aceito
+  const dec = s => { s = String(s).replace(/R\$|\s|L$/gi, ""); if (!s) return null; const n = s.includes(",") ? Number(s.replace(/\./g, "").replace(",", ".")) : Number(s); return isNaN(n) ? null : n; };
+  const inteiro = s => { const n = Number(String(s).replace(/[^\d]/g, "")); return String(s).match(/\d/) ? n : null; };
+  const data = (() => { const m = pega("DATA").match(/(\d{1,2})\/(\d{1,2})\/(\d{2,4})/); if (!m) return ""; const a = m[3].length === 2 ? "20" + m[3] : m[3]; return `${a}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`; })();
+  return {
+    data, obra: pega("OBRA"), equip: pega("EQUIPAMENTO", "VEICULO"), placa: pega("PLACA"),
+    lit: dec(pega("LITROS", "LITRAGEM")), preco: dec(pega("VALOR UNITARIO", "VALOR UNIT", "PRECO")), val: dec(pega("VALOR TOTAL", "TOTAL")),
+    lei: inteiro(pega("KM / HORIMETRO", "KM/HORIMETRO", "KM", "HORIMETRO", "HODOMETRO")), posto: pega("NOME DO POSTO", "POSTO"),
+    cnpj: pega("CNPJ"), pix: pega("PIX"), prod: pega("PRODUTO", "COMBUSTIVEL"),
+  };
+}
+function preencherDaMensagemAbast() {
+  const f = id => document.getElementById(id);
+  const txt = f("ab-colar").value;
+  if (!txt.trim()) { f("ab-colar-info").textContent = ""; return; }
+  const d = lerMensagemAbast(txt);
+  const set = (id, v) => { if (v !== null && v !== undefined && v !== "") f(id).value = v; };
+  const num = (v, casas) => v == null ? "" : v.toLocaleString("pt-BR", { minimumFractionDigits: casas, maximumFractionDigits: casas });
+  const avisos = [];
+  set("ab-data", d.data);
+  // obra: "157" vira a obra já usada que começa com "157 - ..."
+  if (d.obra) {
+    const usadas = [...new Set(ABAST_LANC.map(l => l.obra).filter(Boolean))];
+    const num3 = d.obra.match(/^\d+$/) ? d.obra : null;
+    const achou = num3 ? usadas.find(o => o.startsWith(num3 + " ")) : usadas.find(o => normNome(o) === normNome(d.obra)) || usadas.find(o => normNome(o).includes(normNome(d.obra)));
+    set("ab-obra", achou || d.obra);
+    if (!achou) avisos.push(`obra "${d.obra}" não reconhecida — confira`);
+  }
+  // equipamento: pela placa (aceita sem traço, minúscula, O/0 trocados); senão pelo nome do equipamento no cadastro
+  let cod = "";
+  // TAG do equipamento (ex.: "EQUIPAMENTO: ROLO-HD90 1") — vale para PLACA ou EQUIPAMENTO
+  const tagMsg = [d.equip, d.placa].map(normPlaca).filter(Boolean);
+  cod = Object.keys(ABAST_CAD).find(c => ABAST_CAD[c].tag && tagMsg.includes(normPlaca(ABAST_CAD[c].tag))) || "";
+  if (!cod && d.placa) cod = Object.keys(ABAST_CAD).find(c => placaCanon(c) === placaCanon(d.placa) || placaCanon(ABAST_CAD[c].p) === placaCanon(d.placa)) || "";
+  if (!cod && d.equip) cod = Object.keys(ABAST_CAD).find(c => normNome(c) === normNome(d.equip)) || "";
+  if (!cod && d.placa) { const p = normPlaca(d.placa); cod = p.length === 7 ? `${p.slice(0, 3)}-${p.slice(3)}` : d.placa.toUpperCase(); avisos.push(`placa ${cod} não está no cadastro — preencha os dados do veículo novo`); }
+  if (cod) set("ab-cod", cod);
+  if (cod && !ABAST_CAD[cod] && d.equip) set("ab-novo-desc", d.equip);
+  // produto: o da mensagem; senão o combustível do cadastro; senão o do último abastecimento do veículo
+  const ultimo = cod ? [...ABAST_LANC].filter(l => l.cod === cod && l.comb).sort((a, b) => a.dia - b.dia).pop() : null;
+  const prodMsg = d.prod && [...f("ab-prod").options].find(o => normNome(o.value) === normNome(d.prod) || normNome(d.prod).includes(normNome(o.value)));
+  const prodCad = cod && ABAST_CAD[cod]?.f && [...f("ab-prod").options].find(o => normNome(o.value) === normNome(ABAST_CAD[cod].f));
+  const prod = prodMsg?.value || prodCad?.value || ultimo?.prod || "";
+  if (prod) set("ab-prod", prod);
+  if (!prodMsg) avisos.push(`produto não veio na mensagem: usei <strong>${escapeHtml(prod || "Diesel S10")}</strong>${prodCad ? " (do cadastro)" : ultimo ? " (do último abastecimento)" : ""} — confira na foto da bomba`);
+  set("ab-lit", num(d.lit, 3).replace(/0$/, "").replace(/,$/, ""));
+  set("ab-preco", num(d.preco, 2));
+  set("ab-val", num(d.val, 2));
+  set("ab-lei", d.lei != null ? String(d.lei) : "");
+  set("ab-posto", d.posto);
+  set("ab-cnpj", d.cnpj && d.pix && normPlaca(d.cnpj) !== normPlaca(d.pix) ? `CNPJ ${d.cnpj} · PIX ${d.pix}` : (d.cnpj || d.pix));
+  const lidos = ["data", "obra", "placa", "lit", "val"].filter(k => d[k] != null && d[k] !== "").length;
+  f("ab-colar-info").innerHTML = lidos
+    ? `✔ Preenchido a partir da mensagem.${avisos.length ? `<br><span style="color:#B45309;">⚠ ${avisos.join("<br>⚠ ")}</span>` : ""}`
+    : `<span style="color:#DC2626;">Não reconheci a mensagem. Ela precisa ter linhas como "DATA: 12/12/2026", "PLACA: QPV4A59", "LITROS: 45.405".</span>`;
+  atualizarConferenciaAbast();
+}
+document.getElementById("ab-colar").addEventListener("input", preencherDaMensagemAbast);
+
+async function salvarAbastDoModal(continuar) {
+  const f = id => document.getElementById(id);
+  let cod = f("ab-cod").value.trim().toUpperCase();
+  const codCad = ABAST_CAD[cod] ? cod : Object.keys(ABAST_CAD).find(c => placaCanon(c) === placaCanon(cod));
+  if (codCad) cod = codCad;
+  const lit = numCampo("ab-lit"), preco = numCampo("ab-preco");
+  let val = numCampo("ab-val");
+  if (!val && lit && preco) val = Math.round(lit * preco * 100) / 100;
+  const faltando = [!f("ab-data").value && "data", !f("ab-obra").value.trim() && "obra", !cod && "equipamento/placa", !lit && "litros", !val && "valor"].filter(Boolean);
+  if (faltando.length) { toast("Preencha: " + faltando.join(", ") + ".", true); return; }
+  const diaNovo = dataParaSerial(f("ab-data").value);
+  const rep = ABAST_LANC.find(l => l !== abastEditando && l.cod === cod && l.dia === diaNovo && Math.abs((l.lit || 0) - lit) < 0.5);
+  if (rep && !confirm(`Já existe um abastecimento de ${cod} em ${serialParaData(diaNovo).toLocaleDateString("pt-BR")} com ${fmtN(rep.lit, 3)} L. Salvar mesmo assim (lançamento repetido)?`)) return;
+  const novoCad = !ABAST_CAD[cod];
+  if (novoCad) {
+    const u = f("ab-novo-u").value;
+    ABAST_CAD[cod] = { d: f("ab-novo-desc").value.trim() || cod, t: u === "L/h" ? "Equipamento" : u === "km/L" ? "Veículo" : "Galão / diversos", u, m: numCampo("ab-novo-meta"), o: f("ab-obra").value.trim(), p: /^[A-Z]{3}-?\d[A-Z0-9]\d{2}$/.test(cod) ? cod : "", s: "Ativo" };
+  }
+  const prod = f("ab-prod").value;
+  const dados = {
+    dia: dataParaSerial(f("ab-data").value), cod, obra: f("ab-obra").value.trim(), prod, orig: f("ab-orig").value,
+    lei: numCampo("ab-lei"), lit, preco: preco || (lit ? Math.round(val / lit * 10000) / 10000 : null), val,
+    posto: f("ab-posto").value.trim(), cnpj: f("ab-cnpj").value.trim(), mot: f("ab-mot").value.trim(), nf: f("ab-nf").value.trim(), obs: f("ab-obs").value.trim(),
+    comb: ["ARLA 32", "Outros"].includes(prod) ? 0 : 1,
+  };
+  const btns = [f("btn-save-abast"), f("btn-save-abast-novo")];
+  btns.forEach(b => b.disabled = true);
+  try {
+    let lanc;
+    if (abastEditando) {
+      lanc = Object.assign(abastEditando, dados, { editadoEm: Date.now() });
+      // editar um lançamento vindo da v1.3 passa a calcular rodado/alerta pelo Controle
+      if (lanc.fonte === "v1.3") { lanc.fonte = "v1.3-editado"; }
+    } else {
+      lanc = { id: novoIdAbast(), ...dados, fonte: "controle", criadoEm: Date.now(), criadoPor: getAutorHist(false) };
+      ABAST_LANC.push(lanc);
+    }
+    await salvarAbastLancamentos([lanc]);
+    if (novoCad) await setAbastDoc("abastCadastro", LS_KEY_ABAST_CAD, { cad: ABAST_CAD, updatedAt: Date.now() });
+    recalcularAbast();
+    renderCombustivel();
+    toast(abastEditando ? "Abastecimento atualizado." : `Abastecimento de ${cod} lançado.`);
+    if (continuar) {
+      const manter = { dia: dados.dia, obra: dados.obra, posto: dados.posto, cnpj: dados.cnpj };
+      abrirModalAbast(null);
+      f("ab-data").value = serialParaISO(manter.dia); f("ab-obra").value = manter.obra; f("ab-posto").value = manter.posto; f("ab-cnpj").value = manter.cnpj;
+    } else closeModals();
+  } catch (err) {
+    console.error(err);
+    toast("Erro ao salvar o abastecimento: " + err.message, true);
+  } finally { btns.forEach(b => b.disabled = false); }
+}
+document.getElementById("btn-save-abast").addEventListener("click", () => salvarAbastDoModal(false));
+document.getElementById("btn-save-abast-novo").addEventListener("click", () => salvarAbastDoModal(true));
+document.getElementById("btn-delete-abast").addEventListener("click", async () => {
+  const l = abastEditando;
+  if (!l || !confirm(`Excluir o abastecimento de ${l.cod} em ${serialParaData(l.dia).toLocaleDateString("pt-BR")} (${fmtN(l.lit, 1)} L, R$ ${fmtN(l.val, 2)})? Não dá para desfazer.`)) return;
+  try {
+    ABAST_LANC = ABAST_LANC.filter(x => x !== l);
+    await salvarAbastLancamentos([], [l.id]);
+    recalcularAbast(); renderCombustivel(); closeModals();
+    toast("Abastecimento excluído.");
+  } catch (err) { toast("Erro ao excluir: " + err.message, true); }
+});
+
+async function salvarVincAbast() { await setAbastDoc("abastVinculos", LS_KEY_ABAST_VINC, { v: ABAST_VINC, updatedAt: Date.now() }); }
+document.getElementById("abast-body").addEventListener("change", async e => {
+  const sel = e.target.closest("[data-abast-vinc]");
+  if (!sel || !sel.value) return;
+  if (!requireUnlock()) { sel.value = ""; return; }
+  const cod = sel.dataset.abastVinc, v = sel.value;
+  ABAST_VINC[cod] = v === "nenhum" ? { nenhum: true } : v.startsWith("m:") ? { mid: v.slice(2) } : { eid: v.slice(2) };
+  try { await salvarVincAbast(); toast(v === "nenhum" ? `${cod} escondido (não é equipamento do Controle).` : `${cod} ligado ao equipamento.`); }
+  catch (err) { toast("Erro ao salvar a ligação: " + err.message, true); }
+  renderCombustivel();
+});
+document.getElementById("abast-body").addEventListener("click", async e => {
+  const b = e.target.closest("[data-abast-ligar]");
+  if (b) {
+    if (!requireUnlock()) return;
+    const v = b.dataset.valor;
+    ABAST_VINC[b.dataset.abastLigar] = v.startsWith("m:") ? { mid: v.slice(2) } : { eid: v.slice(2) };
+    try { await salvarVincAbast(); toast(`${b.dataset.abastLigar} ligado ao equipamento.`); } catch (err) { toast("Erro ao salvar: " + err.message, true); }
+    renderCombustivel();
+    return;
+  }
+  const a = e.target.closest("[data-abast-desfaz]");
+  if (!a) return;
+  e.preventDefault();
+  if (!requireUnlock()) return;
+  delete ABAST_VINC[a.dataset.abastDesfaz];
+  try { await salvarVincAbast(); } catch (err) { toast("Erro ao salvar: " + err.message, true); }
+  renderCombustivel();
+});
+document.getElementById("btn-import-abast").addEventListener("click", () => { if (requireUnlock()) document.getElementById("file-input-abast").click(); });
+document.getElementById("file-input-abast").addEventListener("change", async (e) => {
+  const file = e.target.files[0];
+  e.target.value = "";
+  if (!file) return;
+  try {
+    const buf = await file.arrayBuffer();
+    // a planilha tem abas pesadas (horas, rateio, painel): lê só as duas que interessam
+    const nomes = XLSX.read(buf, { type: "array", bookSheets: true }).SheetNames;
+    const quero = nomes.filter(n => ["CADASTRO", "LANCAMENTOS"].includes(normNome(n)));
+    const wb = XLSX.read(buf, { type: "array", sheets: quero, cellFormula: false, cellHTML: false, cellStyles: false });
+    const lida = parsePlanilhaAbast(wb);
+    if (!lida.lanc.length) { toast("Nenhum lançamento encontrado na aba LANÇAMENTOS.", true); return; }
+    await carregarAbast();
+    // Só ACRESCENTA o que ainda não está no Controle (mesma data, código, litros e valor): não apaga nem duplica nada.
+    const chave = l => [l.dia, l.cod, Math.round((l.lit || 0) * 100), Math.round((l.val || 0) * 100)].join("|");
+    const ja = new Set(ABAST_LANC.map(chave));
+    const novos = lida.lanc.filter(l => !ja.has(chave(l)));
+    const cadNovos = Object.keys(lida.cad).filter(c => !ABAST_CAD[c]).length;
+    if (!confirm(`Planilha "${file.name}":\n• ${lida.lanc.length} lançamentos, ${novos.length} ainda não estão no Controle (serão acrescentados)\n• ${Object.keys(lida.cad).length} códigos no cadastro (${cadNovos} novos; os existentes têm unidade/meta atualizadas)\n\nNada que já está no Controle é apagado. Continuar?`)) return;
+    novos.forEach(l => { l.id = novoIdAbast(); l.criadoEm = Date.now(); });
+    ABAST_LANC.push(...novos);
+    await salvarAbastLancamentos(novos);
+    Object.entries(lida.cad).forEach(([c, x]) => { ABAST_CAD[c] = { ...(ABAST_CAD[c] || {}), ...x }; });
+    await setAbastDoc("abastCadastro", LS_KEY_ABAST_CAD, { cad: ABAST_CAD, updatedAt: Date.now() });
+    ABAST_INFO = { arquivo: file.name, importadoEm: Date.now() };
+    await setAbastDoc("abastecimento", "consolidadoAbastInfo", ABAST_INFO);
+    recalcularAbast();
+    renderCombustivel();
+    toast(`Histórico importado: ${novos.length} lançamentos acrescentados, ${cadNovos} códigos novos no cadastro.`);
+  } catch (err) {
+    console.error(err);
+    toast("Erro ao ler a planilha de abastecimento: " + err.message, true);
+  }
+});
+["abast-periodo", "abast-so-sem", "abast-galoes"].forEach(id => document.getElementById(id).addEventListener("change", renderCombustivel));
+document.getElementById("abast-busca").addEventListener("input", renderCombustivel);
 
 function renderEquipListaMestre() {
   const busca = document.getElementById("eq-busca").value.trim().toLowerCase();
@@ -3755,6 +4806,20 @@ function renderEquipRelatorio() {
     .join("") || `<tr><td colspan="2" class="empty-state">Sem dados ainda.</td></tr>`;
 }
 
+// nome da obra para usar em nome de arquivo: "OBRA - SÃO JOÃO" -> "sao-joao"
+function slugObra(o) {
+  return o.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/^OBRA\s*-\s*/i, "").replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "").toLowerCase();
+}
+
+document.getElementById("equip-kanban").addEventListener("click", async e => {
+  const b = e.target.closest("[data-export-equip-obra]");
+  if (!b) return;
+  b.disabled = true;
+  try { await exportRelatorioEquipamentosExcel(b.dataset.exportEquipObra); }
+  catch (err) { console.error(err); toast("Erro ao gerar a planilha da obra: " + err.message, true); }
+  finally { b.disabled = false; }
+});
+
 document.getElementById("btn-export-relatorio").addEventListener("click", async () => {
   const btn = document.getElementById("btn-export-relatorio");
   btn.disabled = true;
@@ -3780,9 +4845,10 @@ function proprietarioEquipRel(w) {
 }
 
 // Excel do relatório de equipamentos, com o mesmo layout do PDF (cabeçalho, grupos por obra, totais e resumo por tipo).
-async function exportRelatorioEquipamentosExcel() {
+// soObra: só uma obra (botão "Planilha" de cada coluna do Quadro)
+async function exportRelatorioEquipamentosExcel(soObra = null) {
   if (typeof ExcelJS === "undefined") throw new Error("Biblioteca de Excel não carregou. Verifique a internet e recarregue a página.");
-  const { total, proprios, locados, contagem, obras, tipos, pct, proprioLabel } = buildEquipRelatorioData();
+  const { total, proprios, locados, contagem, obras, tipos, pct, proprioLabel } = buildEquipRelatorioData(soObra);
   const argb = hex => "FF" + hex;
   const solid = hex => ({ type: "pattern", pattern: "solid", fgColor: { argb: argb(hex) } }); // ExcelJS: type "pattern" (com "solid" o Excel ignorava a cor)
   const thin = { style: "thin", color: { argb: "FF999999" } };
@@ -3802,7 +4868,7 @@ async function exportRelatorioEquipamentosExcel() {
   // bloco de cabeçalho (linhas 1–4), com borda externa como no PDF
   ws.getRow(1).height = 46;
   mergeRow(1);
-  ws.getCell(1, 1).value = "EFETIVO DE EQUIPAMENTOS LM";
+  ws.getCell(1, 1).value = soObra ? `EFETIVO DE EQUIPAMENTOS — ${soObra.toUpperCase()}` : "EFETIVO DE EQUIPAMENTOS LM";
   ws.getCell(1, 1).font = { name: "Arial", size: 15, bold: true };
   ws.getCell(1, 1).alignment = { horizontal: "center", vertical: "middle" };
   mergeRow(2);
@@ -3972,7 +5038,7 @@ async function exportRelatorioEquipamentosExcel() {
   const url = URL.createObjectURL(new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
   const a = document.createElement("a");
   a.href = url;
-  a.download = `relatorio-equipamentos-${new Date().toISOString().slice(0, 10)}.xlsx`;
+  a.download = `${soObra ? "efetivo-equipamentos-" + slugObra(soObra) : "relatorio-equipamentos"}-${new Date().toISOString().slice(0, 10)}.xlsx`;
   document.body.appendChild(a);
   a.click();
   a.remove();
@@ -3982,9 +5048,14 @@ async function exportRelatorioEquipamentosExcel() {
 
 // Excel do relatório de Mão de Obra, com o mesmo layout do PDF: cabeçalho, grupos por obra, cores da
 // classificação (folha x efetivo), status não-ativo em amarelo e totais. O quadro Folha x Efetivo vai numa 2ª aba.
-async function exportRelatorioMaoDeObraExcel() {
+// soObra: só uma obra (botão "Planilha" de cada cartão em Por Obra)
+async function exportRelatorioMaoDeObraExcel(soObra = null) {
   if (typeof ExcelJS === "undefined") throw new Error("Biblioteca de Excel não carregou. Verifique a internet e recarregue a página.");
-  const { obraKeys, pivot, byObra, listaObras } = await buildRelatorioMaoDeObraData();
+  const dados = await buildRelatorioMaoDeObraData();
+  const { pivot, byObra } = dados;
+  const obraKeys = soObra ? dados.obraKeys.filter(o => o === soObra) : dados.obraKeys;
+  const listaObras = soObra ? [soObra] : dados.listaObras;
+  if (soObra) byObra[soObra] ||= [];
   const argb = hex => "FF" + String(hex || "").replace("#", "").toUpperCase();
   const solid = hex => ({ type: "pattern", pattern: "solid", fgColor: { argb: argb(hex) } }); // ExcelJS: type "pattern" (com "solid" o Excel ignorava a cor)
   const thin = { style: "thin", color: { argb: "FF999999" } };
@@ -4010,7 +5081,7 @@ async function exportRelatorioMaoDeObraExcel() {
   // cabeçalho (linhas 1–2) com borda e logos
   ws.getRow(1).height = 46;
   mergeRow(1);
-  ws.getCell(1, 1).value = "EFETIVO DE MÃO DE OBRA CONSOLIDADO LM";
+  ws.getCell(1, 1).value = soObra ? `EFETIVO DE MÃO DE OBRA — ${soObra.toUpperCase()}` : "EFETIVO DE MÃO DE OBRA CONSOLIDADO LM";
   ws.getCell(1, 1).font = { name: "Arial", size: 15, bold: true };
   ws.getCell(1, 1).alignment = { horizontal: "center", vertical: "middle" };
   mergeRow(2);
@@ -4104,7 +5175,8 @@ async function exportRelatorioMaoDeObraExcel() {
   ws.getCell(r, 1).font = { name: "Arial", size: 9, italic: true };
   ws.getCell(r, 1).alignment = { horizontal: "center" };
 
-  // 2ª aba: quadro Folha x Efetivo por obra (o mesmo do topo do PDF)
+  // 2ª aba: quadro Folha x Efetivo por obra (o mesmo do topo do PDF); de uma obra só, só a coluna dela
+  if (obraKeys.length) {
   const wp = wb.addWorksheet("Folha x Efetivo");
   const nomeCurto = o => o.replace(/^OBRA\s*-\s*/i, "");
   const cab = ["Classificação", ...obraKeys.map(nomeCurto), "Total Geral"];
@@ -4140,18 +5212,29 @@ async function exportRelatorioMaoDeObraExcel() {
     c.alignment = { horizontal: i ? "center" : "left", vertical: "middle" };
     c.border = cellBorder;
   });
+  }
 
   const buf = await wb.xlsx.writeBuffer();
   const url = URL.createObjectURL(new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
   const a = document.createElement("a");
   a.href = url;
-  a.download = `relatorio-mao-de-obra-${new Date().toISOString().slice(0, 10)}.xlsx`;
+  const slug = soObra ? "-" + slugObra(soObra) : "";
+  a.download = `${soObra ? "efetivo-mao-de-obra" : "relatorio-mao-de-obra"}${slug}-${new Date().toISOString().slice(0, 10)}.xlsx`;
   document.body.appendChild(a);
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 10000);
-  toast("Excel do relatório gerado.");
+  toast(soObra ? `Planilha de ${soObra} gerada.` : "Excel do relatório gerado.");
 }
+
+document.getElementById("porobra-grid").addEventListener("click", async e => {
+  const b = e.target.closest("[data-export-obra]");
+  if (!b) return;
+  b.disabled = true;
+  try { await exportRelatorioMaoDeObraExcel(b.dataset.exportObra); }
+  catch (err) { console.error(err); toast("Erro ao gerar a planilha da obra: " + err.message, true); }
+  finally { b.disabled = false; }
+});
 
 document.getElementById("btn-export-relatorio-mo").addEventListener("click", async () => {
   const btn = document.getElementById("btn-export-relatorio-mo");
@@ -4170,8 +5253,8 @@ document.getElementById("btn-export-relatorio-mo").addEventListener("click", asy
    EQUIPAMENTOS — RELATÓRIO PDF (padrão "EFETIVO DE EQUIPAMENTOS LM")
    ------------------------------------------------------------------------- */
 // Dados do relatório de equipamentos, compartilhados entre o PDF e o Excel (mesmo conteúdo e mesma ordem).
-function buildEquipRelatorioData() {
-  const all = EQUIP_STATE.equipamentos;
+function buildEquipRelatorioData(soObra = null) {
+  const all = soObra ? EQUIP_STATE.equipamentos.filter(w => (w.obra || "SEM OBRA") === soObra) : EQUIP_STATE.equipamentos;
   const total = all.length;
   const proprioLabel = w => { const l = equipPropriedadeLabel(w.locacao); return l === "Próprio" ? "PRÓPRIO" : l === "Alugado" ? "LOCADO" : "—"; };
   const proprios = all.filter(w => proprioLabel(w) === "PRÓPRIO").length;
