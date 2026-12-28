@@ -800,7 +800,9 @@ try { if (localStorage.getItem("ctrlTema") === "escuro") { document.getElementBy
     <section class="eview" id="equip-view-frota">
       <main style="padding:16px 28px 60px;width:100%;margin:0 auto;">
         <div class="section-title">Frota LM
-          <span style="display:flex;gap:8px;">
+          <span style="display:flex;flex-wrap:wrap;gap:8px;">
+            <button class="btn btn-ghost btn-sm" id="btn-frota-pdf" title="PDF da aba aberta (Todos = frota inteira)">⬇ PDF</button>
+            <button class="btn btn-ghost btn-sm" id="btn-frota-excel" title="Planilha formatada da aba aberta (Todos = frota inteira)">⬇ Excel</button>
             <input type="file" id="file-input-frota" accept=".xlsx,.xls,.csv" style="display:none;">
             <button class="btn btn-accent btn-sm" id="btn-import-frota">Importar planilha da frota</button>
           </span>
@@ -810,6 +812,7 @@ try { if (localStorage.getItem("ctrlTema") === "escuro") { document.getElementBy
           A coluna <strong>Localização no Quadro</strong> é copiada do Quadro/Lista Mestre comparando a <strong>placa</strong> (ou TAG/chassi).
           <div id="frota-info" style="margin-top:6px;color:var(--text-mut,#666);"></div>
         </div>
+        <div id="frota-abas" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px;"></div>
         <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:10px;">
           <input type="search" id="frota-busca" placeholder="Buscar placa, tipo, modelo, obra..." style="min-width:260px;">
           <label style="font-size:13px;display:flex;gap:6px;align-items:center;"><input type="checkbox" id="frota-so-sem"> Só os que não achei no Quadro</label>
@@ -3243,6 +3246,9 @@ const SIMBOLOS_EQUIP = {
   "CAMINHAO ESPARGIDOR": "espargidor", "CAMINHAO COMBIO": "caminhao-comboio", "GRUPO GERADOR": "gerador",
   "PIPA": "caminhao-pipa", "COMBOIO": "caminhao-comboio", "MUNK": "caminhao-munk", "BETONEIRA": "caminhao-betoneira",
   "ROLO MISTO": "rolo-pneus", "PICKUP": "carro-veiculo-leve", "CAMIONETE": "carro-veiculo-leve",
+  "CARRO ULTILITARIO": "carro-veiculo-leve", "CARRO UTILITARIO": "carro-veiculo-leve", "CAMINHONETE": "carro-veiculo-leve",
+  "CAMINHONETE PEQUENA": "carro-veiculo-leve", "CABINE ESTENDIDA": "carro-veiculo-leve", "CABINE DUPLA": "carro-veiculo-leve",
+  "PA-CARREGADEIRA": "pa-carregadeira", "TRATOR AGRICOLA": "trator-agricola-grade", "TRATOR ESTEIRA": "trator-de-esteira",
 };
 const SIMBOLOS_CHAVES = Object.keys(SIMBOLOS_EQUIP).sort((a, b) => b.length - a.length); // mais específica primeiro
 function simboloEquipArquivo(tipo) {
@@ -3260,6 +3266,19 @@ function iconeEquip(tipo, px = 28, absoluto = false) {
   // no relatório não pode ser "lazy": a impressão sairia sem as imagens que estão mais abaixo na página
   return arq ? `<img src="${src}" alt="" title="${escapeHtml(tipo || "")}" loading="${absoluto ? "eager" : "lazy"}"
     style="height:${px}px;width:${Math.round(px * 1.6)}px;object-fit:contain;vertical-align:middle;background:#fff;border-radius:4px;padding:1px;margin-right:6px;">` : "";
+}
+
+// Defeito do ExcelJS 4.4: a mesma imagem em linhas seguidas sai trocada por outra, a não ser que cada imagem
+// apareça primeiro uma vez, na ordem em que foi registrada. Reordena só a lista interna (as posições não mudam).
+function ordenaImagensExcel(wb) {
+  wb.worksheets.forEach(ws => {
+    const vistas = new Set(), primeiras = [], resto = [];
+    (ws._media || []).forEach(m => {
+      if (m.type !== "image" || vistas.has(m.imageId)) { resto.push(m); return; }
+      vistas.add(m.imageId); primeiras.push(m);
+    });
+    if (ws._media) ws._media = [...primeiras.sort((a, b) => a.imageId - b.imageId), ...resto];
+  });
 }
 
 function mestreAlocacao(m) {
@@ -3343,6 +3362,38 @@ async function carregarFrota() {
   renderFrotaLm();
 }
 
+// Abas da Frota LM: a primeira regra que bater com o tipo escrito na planilha (a ordem importa: retro antes de escavadeira, mini antes de pá)
+const FROTA_GRUPOS = [
+  ["Escavadeiras", /(^|[^O])ESCAVADEIRA/], ["Retroescavadeiras", /RETRO/], ["Rolos", /ROLO/], ["Motoniveladoras", /MOTONIVELADORA|PATROL/],
+  ["Minicarregadeiras", /MINI ?-?CARREGADEIRA/], ["Pás-carregadeiras", /CARREGADEIRA/], ["Tratores", /TRATOR/],
+  ["Vibroacabadoras", /ACABADORA/], ["Fresadoras", /FRESADORA/], ["Ônibus", /ONIBUS/],
+  ["Carros", /CARRO(?!CERIA)|VEICULO|CAMINHONETE|CAMIONETE|PICK ?-?UP|CABINE/],
+  ["Caminhões", /CAMINHAO|BASCULANTE|CACAMBA|CASINHA|COMBOIO|ESPARGIDOR|PIPA|PRANCHA|REBOQUE|MUNK|BETONEIRA|CARROCERIA/],
+];
+const FROTA_ABAS = ["Caminhões", "Carros", "Escavadeiras", "Retroescavadeiras", "Rolos", "Motoniveladoras", "Pás-carregadeiras",
+  "Minicarregadeiras", "Tratores", "Vibroacabadoras", "Fresadoras", "Ônibus", "Outros", "Sem tipo"];
+let frotaAba = ""; // "" = Todos
+function grupoFrota(cel, loc) {
+  const iTipo = Math.max(0, FROTA.colunas.findIndex(c => /^TIPO/.test(normNome(c))));
+  const t = normNome(cel[iTipo]) || normNome(loc && loc.tipo); // tipo vazio na planilha: usa o do Quadro
+  if (!t) return "Sem tipo";
+  const g = FROTA_GRUPOS.find(([, re]) => re.test(t));
+  return g ? g[0] : "Outros";
+}
+
+// Itens da frota com o grupo de cada um e o que passa na aba, na busca e no filtro (tela e exportações usam a mesma lista)
+function filtrarFrota() {
+  const busca = normNome(document.getElementById("frota-busca").value);
+  const soSem = document.getElementById("frota-so-sem").checked;
+  const todas = FROTA.linhas.map(cel => { const loc = localizarPlacaNoQuadro(cel[FROTA.iPlaca]); return { cel, loc, grupo: grupoFrota(cel, loc) }; });
+  if (frotaAba && !todas.some(l => l.grupo === frotaAba)) frotaAba = "";
+  const linhas = frotaAba ? todas.filter(l => l.grupo === frotaAba) : todas;
+  const visiveis = linhas.filter(l => (!soSem || !l.loc) &&
+    (!busca || normNome([...l.cel, l.loc?.obra, l.loc?.situacao].join(" ")).includes(busca)));
+  return { todas, linhas, visiveis };
+}
+const simboloTipoFrota = l => (l.loc && l.loc.tipo) || l.cel[0];
+
 function renderFrotaLm() {
   if (!document.getElementById("frota-body")) return;
   if (!frotaCarregada) { carregarFrota(); return; }
@@ -3352,17 +3403,18 @@ function renderFrotaLm() {
     document.getElementById("frota-head").innerHTML = "";
     document.getElementById("frota-body").innerHTML = `<tr><td class="empty-state">Importe a planilha da frota (precisa ter uma coluna PLACA).</td></tr>`;
     document.getElementById("frota-resumo").textContent = "";
+    document.getElementById("frota-abas").innerHTML = "";
     return;
   }
   info.innerHTML = `Planilha em uso: <strong>${escapeHtml(FROTA.arquivo)}</strong> · importada em ${new Date(FROTA.importadoEm).toLocaleString("pt-BR")}`;
-  const busca = normNome(document.getElementById("frota-busca").value);
-  const soSem = document.getElementById("frota-so-sem").checked;
-  const linhas = FROTA.linhas.map(cel => ({ cel, loc: localizarPlacaNoQuadro(cel[FROTA.iPlaca]) }));
+  const { todas, linhas, visiveis } = filtrarFrota();
+  const qtd = {};
+  todas.forEach(l => { qtd[l.grupo] = (qtd[l.grupo] || 0) + 1; });
+  document.getElementById("frota-abas").innerHTML = ["", ...FROTA_ABAS.filter(g => qtd[g])].map(g =>
+    `<button class="btn btn-sm ${g === frotaAba ? "btn-accent" : "btn-ghost"}" data-frota-aba="${g}" aria-pressed="${g === frotaAba}">${g || "Todos"} (${g ? qtd[g] : todas.length})</button>`).join("");
   const achados = linhas.filter(l => l.loc).length;
-  const visiveis = linhas.filter(l => (!soSem || !l.loc) &&
-    (!busca || normNome([...l.cel, l.loc?.obra, l.loc?.situacao].join(" ")).includes(busca)));
   document.getElementById("frota-resumo").innerHTML =
-    `<strong>${linhas.length}</strong> na frota · <span style="color:#15803D;"><strong>${achados}</strong> achados no Quadro</span>` +
+    `<strong>${linhas.length}</strong> ${frotaAba ? "em " + frotaAba : "na frota"} · <span style="color:#15803D;"><strong>${achados}</strong> achados no Quadro</span>` +
     (linhas.length - achados ? ` · <span style="background:#FFF59D;padding:1px 6px;border-radius:4px;"><strong>${linhas.length - achados}</strong> sem correspondência</span>` : "");
   document.getElementById("frota-head").innerHTML = `<tr>${FROTA.colunas.map(c => `<th>${escapeHtml(c)}</th>`).join("")}<th>Localização no Quadro</th><th>Situação</th></tr>`;
   document.getElementById("frota-body").innerHTML = visiveis.map(({ cel, loc }) => `
@@ -3372,6 +3424,183 @@ function renderFrotaLm() {
       <td>${loc && loc.situacao ? escapeHtml(loc.situacao) : ""}</td>
     </tr>`).join("") || `<tr><td colspan="${FROTA.colunas.length + 2}" class="empty-state">Nada encontrado.</td></tr>`;
 }
+
+/* ---------- FROTA LM: exportar Excel e PDF (o que estiver na tela: aba, busca e filtro) ---------- */
+function dadosExportFrota() {
+  if (!FROTA || !FROTA.linhas?.length) { toast("Importe a planilha da frota primeiro.", true); return null; }
+  const { visiveis } = filtrarFrota();
+  if (!visiveis.length) { toast("Nenhum item na tela para exportar.", true); return null; }
+  const grupos = FROTA_ABAS.map(g => ({ nome: g, itens: visiveis.filter(l => l.grupo === g) })).filter(g => g.itens.length);
+  const busca = document.getElementById("frota-busca").value.trim();
+  const filtros = [busca && `busca "${busca}"`, document.getElementById("frota-so-sem").checked && "só os não achados no Quadro"].filter(Boolean).join(" · ");
+  const colunas = [...FROTA.colunas, "Localização no Quadro", "Situação no Quadro"];
+  // largura de cada coluna (em caracteres), pelo título
+  const larguras = colunas.map(c => { const n = normNome(c);
+    return /LOCALIZACAO|MODELO|ESPECIFIC/.test(n) ? 23 : /CHASSI/.test(n) ? 28 : /^TIPO/.test(n) ? 26 : /MOTORISTA|PROPRIET|SITUACAO/.test(n) ? 20 : /^ANO/.test(n) ? 8 : /PLACA/.test(n) ? 16 : /MARCA|STATUS/.test(n) ? 18 : 16; });
+  return { grupos, filtros, colunas, larguras, total: visiveis.length, achados: visiveis.filter(l => l.loc).length,
+    titulo: "FROTA LM" + (frotaAba ? ` — ${frotaAba.toUpperCase()}` : ""),
+    valores: l => [...l.cel, l.loc ? l.loc.obra : "não encontrado", l.loc ? l.loc.situacao : ""] };
+}
+
+async function exportFrotaExcel() {
+  if (typeof ExcelJS === "undefined") throw new Error("Biblioteca de Excel não carregou. Verifique a internet e recarregue a página.");
+  const d = dadosExportFrota();
+  if (!d) return;
+  const NCOL = d.colunas.length;
+  const solid = hex => ({ type: "pattern", pattern: "solid", fgColor: { argb: "FF" + hex } });
+  const thin = { style: "thin", color: { argb: "FF999999" } }, borda = { top: thin, left: thin, bottom: thin, right: thin };
+  const wb = new ExcelJS.Workbook();
+  const ws = wb.addWorksheet("Frota LM", {
+    views: [{ state: "frozen", ySplit: 4 }],
+    pageSetup: { paperSize: 9, orientation: "landscape", fitToPage: true, fitToWidth: 1, fitToHeight: 0, printTitlesRow: "4:4", margins: { left: 0.3, right: 0.3, top: 0.4, bottom: 0.4, header: 0.2, footer: 0.2 } }
+  });
+  d.larguras.forEach((w, i) => { ws.getColumn(i + 1).width = i ? w : w + 4; }); // a do tipo é maior por causa do símbolo
+  const faixa = (r, texto, font, align, cor) => {
+    ws.mergeCells(r, 1, r, NCOL);
+    const c = ws.getCell(r, 1); c.value = texto; c.font = { name: "Arial", ...font }; c.alignment = { vertical: "middle", ...align };
+    if (cor) for (let i = 1; i <= NCOL; i++) { ws.getCell(r, i).fill = solid(cor); ws.getCell(r, i).border = borda; }
+  };
+  ws.getRow(1).height = 46;
+  faixa(1, d.titulo, { size: 15, bold: true }, { horizontal: "center" });
+  faixa(2, `Planilha: ${FROTA.arquivo} · Gerado em ${new Date().toLocaleDateString("pt-BR")}${d.filtros ? " · Filtro: " + d.filtros : ""}`, { size: 9 }, { horizontal: "center" });
+  faixa(3, `Total ${d.total}     Achados no Quadro ${d.achados}     Sem correspondência ${d.total - d.achados}`, { size: 10, bold: true }, { horizontal: "left", indent: 1 });
+  ws.getRow(3).height = 18;
+  const cabecalho = (r, titulos, aba = ws) => { titulos.forEach((h, i) => { const c = aba.getCell(r, i + 1); c.value = h.toUpperCase(); c.font = { name: "Arial", size: 9.5, bold: true, color: { argb: "FFFFFFFF" } };
+    c.fill = solid("0B83B2"); c.alignment = { vertical: "middle", wrapText: true }; c.border = borda; }); };
+  cabecalho(4, d.colunas);
+  ws.getRow(4).height = 28;
+
+  // imagens reduzidas; cada arquivo entra uma vez só no Excel
+  const imagens = {};
+  const imagem = async (arq, w, h) => {
+    if (arq in imagens) return imagens[arq];
+    imagens[arq] = null;
+    try {
+      const res = await fetch(new URL(arq, location.href).href);
+      if (!res.ok) return null;
+      const bmp = await createImageBitmap(await res.blob());
+      if (!w) w = Math.round(h * bmp.width / bmp.height);
+      const cv = document.createElement("canvas"); cv.width = w * 3; cv.height = h * 3;
+      const ctx = cv.getContext("2d"); ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, cv.width, cv.height);
+      const k = Math.min(cv.width / bmp.width, cv.height / bmp.height);
+      ctx.drawImage(bmp, (cv.width - bmp.width * k) / 2, (cv.height - bmp.height * k) / 2, bmp.width * k, bmp.height * k);
+      // toDataURL e não toBlob: o toBlob espera a página ficar ociosa e chegava a 1 s por imagem
+      imagens[arq] = { id: wb.addImage({ base64: cv.toDataURL("image/png"), extension: "png" }), w, h };
+    } catch (e) { console.warn("Imagem não incluída:", arq, e); }
+    return imagens[arq];
+  };
+  // centraliza na altura da linha (o ExcelJS conta 10000 por ponto, e o Excel 12700: por isso o 1.27)
+  const poe = (im, r, col, desloc) => { if (!im) return; const alt = ws.getRow(r).height * 4 / 3;
+    ws.addImage(im.id, { tl: { col: col - 1 + desloc, row: r - 1 + Math.max(0, (alt - im.h) / 2 / alt * 1.27) }, ext: { width: im.w, height: im.h }, editAs: "oneCell" }); };
+  poe(await imagem("logo-lm.png", 0, 40), 1, 1, 0.08);
+  poe(await imagem("logo-pdca.png", 0, 40), 1, NCOL, 0.35);
+
+  let r = 5;
+  for (const g of d.grupos) {
+    faixa(r++, `${g.nome.toUpperCase()} (${g.itens.length})`, { size: 10, bold: true }, { horizontal: "center" }, "DCEEF6");
+    for (const l of g.itens) {
+      d.valores(l).forEach((v, i) => {
+        const c = ws.getCell(r, i + 1);
+        c.value = /^(19|20)\d\d$/.test(v) ? Number(v) : v;
+        c.font = { name: "Arial", size: 10, bold: i === FROTA.iPlaca };
+        c.alignment = { vertical: "middle", horizontal: "left", wrapText: true };
+        c.border = borda;
+        if (!l.loc) c.fill = solid("FFF59D");
+      });
+      // altura pelo texto mais comprido da linha (a coluna do tipo perde espaço para o símbolo)
+      const nl = Math.max(...d.valores(l).map((v, i) => Math.ceil(String(v).length * 1.15 / (d.larguras[i] - (i ? 1 : 5)))));
+      ws.getRow(r).height = Math.max(21, nl * 13.5 + 3);
+      const arq = simboloEquipArquivo(simboloTipoFrota(l));
+      if (arq) { poe(await imagem(`simbolos/${arq}.png`, 29, 18), r, 1, 0.04); ws.getCell(r, 1).alignment = { vertical: "middle", horizontal: "left", wrapText: true, indent: 4 }; }
+      r++;
+    }
+  }
+  // resumo em aba própria (na mesma aba, a impressão repetia os títulos da frota em cima dele)
+  const wr = wb.addWorksheet("Resumo por tipo", { pageSetup: { paperSize: 9, orientation: "portrait", fitToPage: true, fitToWidth: 1, fitToHeight: 0 } });
+  [26, 16, 22, 24].forEach((w, i) => { wr.getColumn(i + 1).width = w; });
+  wr.mergeCells(1, 1, 1, 4);
+  wr.getCell(1, 1).value = `${d.titulo} — RESUMO POR TIPO`; wr.getCell(1, 1).font = { name: "Arial", size: 12, bold: true };
+  wr.getCell(1, 1).alignment = { horizontal: "center", vertical: "middle" }; wr.getRow(1).height = 26;
+  cabecalho(2, ["Tipo", "Quantidade", "Achados no Quadro", "Sem correspondência"], wr);
+  wr.getRow(2).height = 22;
+  r = 3;
+  [...d.grupos.map(g => [g.nome, g.itens.length, g.itens.filter(l => l.loc).length]), ["TOTAL", d.total, d.achados]].forEach(([nome, n, a]) => {
+    [nome, n, a, n - a].forEach((v, i) => { const c = wr.getCell(r, i + 1); c.value = v; c.border = borda; c.alignment = { horizontal: i ? "center" : "left" };
+      c.font = { name: "Arial", size: 10, bold: nome === "TOTAL" }; if (nome === "TOTAL") c.fill = solid("EDEFF2"); });
+    r++;
+  });
+
+  ordenaImagensExcel(wb);
+  const buf = await wb.xlsx.writeBuffer();
+  const url = URL.createObjectURL(new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
+  const a = document.createElement("a");
+  a.href = url; a.download = `frota-lm${frotaAba ? "-" + slugObra(frotaAba) : ""}-${new Date().toISOString().slice(0, 10)}.xlsx`;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+  toast(`Excel da frota gerado: ${d.total} item(ns).`);
+}
+
+function exportFrotaPdf() {
+  const d = dadosExportFrota();
+  if (!d) return;
+  const NCOL = d.colunas.length, soma = d.larguras.reduce((s, x) => s + x, 0);
+  const rows = d.grupos.map(g => `<tr class="grp"><td colspan="${NCOL}">${escapeHtml(g.nome.toUpperCase())} (${g.itens.length})</td></tr>` + g.itens.map(l =>
+    `<tr${l.loc ? "" : ' class="sem"'}>${d.valores(l).map((v, i) => i === 0
+      ? `<td><span class="tipo-cel">${iconeEquip(simboloTipoFrota(l), 16, true)}<span>${escapeHtml(v)}</span></span></td>`
+      : `<td${i === FROTA.iPlaca ? ' style="font-weight:700;"' : ""}>${escapeHtml(v)}</td>`).join("")}</tr>`).join("")).join("");
+  const resumo = d.grupos.map(g => { const a = g.itens.filter(l => l.loc).length; return `<tr><td>${escapeHtml(g.nome)}</td><td>${g.itens.length}</td><td>${a}</td><td>${g.itens.length - a}</td></tr>`; }).join("");
+  const url = arq => new URL(arq, location.href).href;
+  const html = `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>${escapeHtml(d.titulo)}</title>
+<style>
+  *{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact;}
+  body{font-family:Arial,Helvetica,sans-serif;font-size:11px;color:#111;margin:0;padding:10px;}
+  .header{border:2px solid #111;padding:10px 14px;background:#fff;}
+  .header-top{display:flex;align-items:center;gap:14px;margin-bottom:8px;}
+  .header img{width:48px;flex-shrink:0;} .header img.logo-pdca{width:56px;}
+  .header .title{font-size:15px;font-weight:800;text-align:center;flex:1;} .header .title small{display:block;font-size:10px;font-weight:400;margin-top:4px;}
+  .header .stats{font-size:10.5px;font-weight:400;}
+  table{width:100%;border-collapse:collapse;margin-bottom:16px;table-layout:fixed;}
+  th,td{border:1px solid #999;padding:3px;font-size:8.5px;text-align:left;overflow-wrap:break-word;line-height:1.25;vertical-align:middle;}
+  thead{display:table-header-group;} thead .header-row th{padding:0;border:none;background:none;}
+  thead .colhead-row th{background:#0B83B2;color:#fff;text-transform:uppercase;font-size:8px;}
+  tr{page-break-inside:avoid;} tr.grp{page-break-after:avoid;}
+  tr.grp td{background:#DCEEF6;font-weight:800;font-size:10px;text-align:center;} tr.sem td{background:#FFF59D;} tr.tot td{background:#EDEFF2;font-weight:700;}
+  .resumo{page-break-inside:avoid;width:60%;} .resumo h2{font-size:13px;margin:16px 0 8px;} .resumo td,.resumo th{font-size:10px !important;}
+  .tipo-cel{display:flex;align-items:center;gap:4px;} .tipo-cel > span{min-width:0;overflow-wrap:anywhere;}
+  .tipo-cel img{margin-right:0 !important;flex-shrink:0;border:1px solid #ddd;}
+  @media print{ .no-print{display:none;} @page{size:A4 landscape;margin:8mm;} }
+</style></head><body>
+  <table>
+    <colgroup>${d.larguras.map(w => `<col style="width:${(w / soma * 100).toFixed(2)}%">`).join("")}</colgroup>
+    <thead>
+      <tr class="header-row"><th colspan="${NCOL}"><div class="header">
+        <div class="header-top"><img src="${url("logo-lm.png")}" alt="LM">
+          <div class="title">${escapeHtml(d.titulo)}<small>Planilha: ${escapeHtml(FROTA.arquivo)} · Gerado em ${new Date().toLocaleDateString("pt-BR")}${d.filtros ? " · Filtro: " + escapeHtml(d.filtros) : ""}</small></div>
+          <img class="logo-pdca" src="${url("logo-pdca.png")}" alt="PDCA"></div>
+        <div class="stats"><b>Total</b> ${d.total} &nbsp; <b style="color:#15803D;">Achados no Quadro</b> ${d.achados} &nbsp; <b style="background:#FFF59D;padding:1px 5px;">Sem correspondência</b> ${d.total - d.achados}</div>
+      </div></th></tr>
+      <tr class="colhead-row">${d.colunas.map(c => `<th>${escapeHtml(c)}</th>`).join("")}</tr>
+    </thead>
+    <tbody>${rows}</tbody>
+  </table>
+  <div class="resumo"><h2>Resumo por tipo</h2><table>
+    <thead><tr class="colhead-row"><th>Tipo</th><th>Quantidade</th><th>Achados no Quadro</th><th>Sem correspondência</th></tr></thead>
+    <tbody>${resumo}<tr class="tot"><td>Total</td><td>${d.total}</td><td>${d.achados}</td><td>${d.total - d.achados}</td></tr></tbody></table></div>
+  <button class="no-print" onclick="window.print()" style="padding:10px 16px;font-size:13px;cursor:pointer;">Imprimir / Salvar PDF</button>
+</body></html>`;
+  const win = window.open("", "_blank");
+  if (!win) { toast("Seu navegador bloqueou a janela do relatório. Permita pop-ups para este site.", true); return; }
+  win.document.open(); win.document.write(html); win.document.close();
+  const imgs = [...win.document.images].filter(i => !i.complete);
+  const prontas = Promise.all(imgs.map(i => new Promise(ok => { i.onload = i.onerror = ok; })));
+  Promise.race([prontas, new Promise(ok => setTimeout(ok, 5000))]).then(() => setTimeout(() => { win.focus(); win.print(); }, 200));
+}
+document.getElementById("btn-frota-excel").addEventListener("click", async (e) => {
+  const b = e.currentTarget; b.disabled = true;
+  try { await exportFrotaExcel(); } catch (err) { console.error(err); toast("Erro ao gerar o Excel: " + err.message, true); }
+  b.disabled = false;
+});
+document.getElementById("btn-frota-pdf").addEventListener("click", exportFrotaPdf);
 
 document.getElementById("btn-import-frota").addEventListener("click", () => { if (requireUnlock()) document.getElementById("file-input-frota").click(); });
 document.getElementById("file-input-frota").addEventListener("change", async (e) => {
@@ -3392,6 +3621,10 @@ document.getElementById("file-input-frota").addEventListener("change", async (e)
     console.error(err);
     toast("Erro ao ler a planilha da frota: " + err.message, true);
   }
+});
+document.getElementById("frota-abas").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-frota-aba]");
+  if (b) { frotaAba = b.dataset.frotaAba; renderFrotaLm(); }
 });
 document.getElementById("frota-busca").addEventListener("input", renderFrotaLm);
 document.getElementById("frota-so-sem").addEventListener("change", renderFrotaLm);
@@ -5047,6 +5280,7 @@ async function exportRelatorioEquipamentosExcel(soObra = null) {
 
   await aplicaSimbolos();
 
+  ordenaImagensExcel(wb);
   const buf = await wb.xlsx.writeBuffer();
   const url = URL.createObjectURL(new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
   const a = document.createElement("a");
@@ -5227,6 +5461,7 @@ async function exportRelatorioMaoDeObraExcel(soObra = null) {
   });
   }
 
+  ordenaImagensExcel(wb);
   const buf = await wb.xlsx.writeBuffer();
   const url = URL.createObjectURL(new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
   const a = document.createElement("a");
