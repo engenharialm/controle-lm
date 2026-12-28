@@ -6689,11 +6689,12 @@ document.getElementById("btn-salvar-grupos").addEventListener("click", async () 
   btn.disabled = true; btn.textContent = "Salvando...";
   try {
     const novoMap = { ...folhaObraMap };
-    document.querySelectorAll(".folha-obra-assign").forEach(sel => {
-      const centro = sel.dataset.centro;
-      if (sel.value) novoMap[centro] = sel.value;
-      else delete novoMap[centro];
-    });
+    const selects = [...document.querySelectorAll(".folha-obra-assign")];
+    // apaga também as ligações antigas do mesmo centro escrito de outro jeito ("LM-OBRA ASFALTO 04" = "ASFALTO 4"):
+    // senão, ao desatribuir, o centro voltava para a obra da ligação antiga
+    const chaves = new Set(selects.map(sel => chaveCentro(sel.dataset.centro)));
+    Object.keys(novoMap).forEach(c => { if (chaves.has(chaveCentro(c))) delete novoMap[c]; });
+    selects.forEach(sel => { if (sel.value) novoMap[sel.dataset.centro] = sel.value; });
     await setFolhaObraMap(novoMap);
     folhaObraMap = novoMap;
     const linhas = computeCruzamento(pendingFolhaRegistros, folhaObraMap);
