@@ -3276,13 +3276,16 @@ async function getFrotaLm() {
   if (useFirebase) {
     return withTimeout(async () => {
       const snap = await fs.getDoc(fs.doc(db, "config", "frotaLm"));
-      return snap.exists() ? snap.data() : null;
+      if (!snap.exists()) return null;
+      const d = snap.data();
+      return { ...d, linhas: (d.linhas || []).map(l => Array.isArray(l) ? l : l.c) };
     });
   }
   return JSON.parse(localStorage.getItem(LS_KEY_FROTA) || "null");
 }
 async function setFrotaLm(frota) {
-  if (useFirebase) return withTimeout(() => fs.setDoc(fs.doc(db, "config", "frotaLm"), frota));
+  // o Firestore não aceita lista dentro de lista: cada linha vai como { c: [células] }
+  if (useFirebase) return withTimeout(() => fs.setDoc(fs.doc(db, "config", "frotaLm"), { ...frota, linhas: frota.linhas.map(c => ({ c })) }));
   localStorage.setItem(LS_KEY_FROTA, JSON.stringify(frota));
 }
 const normPlaca = s => stripAccents(String(s || "")).toUpperCase().replace(/[^A-Z0-9]/g, "");
@@ -3304,17 +3307,27 @@ function localizarPlacaNoQuadro(placa) {
   return null;
 }
 
-// Lê a planilha da frota: a linha de cabeçalho é a primeira que tem uma coluna "PLACA".
+// Lê a planilha da frota: usa a primeira aba que tiver uma tabela com coluna "PLACA".
+function lerPlanilhaFrota(wb) {
+  for (const nome of wb.SheetNames) {
+    const lida = parsePlanilhaFrota(XLSX.utils.sheet_to_json(wb.Sheets[nome], { header: 1, defval: "", raw: false }));
+    if (lida && lida.linhas.length) return { ...lida, aba: nome };
+  }
+  return null;
+}
+// Cabeçalho = primeira linha com um título curto de "PLACA" e pelo menos 3 colunas com título (uma frase que cita "placa" não conta).
 function parsePlanilhaFrota(rows) {
   for (let i = 0; i < Math.min(rows.length, 30); i++) {
     const up = (rows[i] || []).map(c => normNome(formatCell(c)));
-    const iPlaca = up.findIndex(c => /\bPLACA\b/.test(c)); // "PLACA", "TAG/PLACA", "PLACA / TAG"...
-    if (iPlaca < 0) continue;
+    const iPlaca = up.findIndex(c => c.length <= 40 && /\bPLACAS?\b/.test(c)); // "PLACA", "TAG/PLACA", "PLACA / TAG"...
+    if (iPlaca < 0 || up.filter(Boolean).length < 3) continue;
     // só as colunas com título (quadros de resumo ao lado, sem título, ficam de fora)
     const usadas = up.map((c, j) => c ? j : -1).filter(j => j >= 0);
     const colunas = usadas.map(j => formatCell(rows[i][j]).trim());
     // linha de veículo = tem placa ou algo nas colunas antes da placa (tipo, marca...); linhas de total/resumo não
-    const ehVeiculo = r => [...usadas.filter(j => j <= iPlaca)].some(j => formatCell(r[j]).trim());
+    // (e títulos de seção, como "CAMINHÕES" ou "CARROS" sozinhos na linha, também não)
+    const ehVeiculo = r => usadas.some(j => j <= iPlaca && formatCell(r[j]).trim())
+      && (formatCell(r[iPlaca]).trim() || usadas.filter(j => formatCell(r[j]).trim()).length > 1);
     const linhas = rows.slice(i + 1)
       .filter(r => r && ehVeiculo(r))
       .map(r => usadas.map(j => formatCell(r[j]).trim()));
@@ -3367,14 +3380,14 @@ document.getElementById("file-input-frota").addEventListener("change", async (e)
   if (!file) return;
   try {
     const wb = XLSX.read(await file.arrayBuffer(), { type: "array" });
-    const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: "", raw: false });
-    const lida = parsePlanilhaFrota(rows);
-    if (!lida || !lida.linhas.length) { toast("Não encontrei a coluna PLACA na planilha da frota.", true); return; }
+    const lida = lerPlanilhaFrota(wb);
+    if (!lida) { toast("Não encontrei em nenhuma aba uma tabela com a coluna PLACA.", true); return; }
     if (FROTA && FROTA.linhas?.length && !confirm(`Trocar a frota atual (${FROTA.linhas.length} itens) pela planilha "${file.name}" (${lida.linhas.length} itens)?`)) return;
-    FROTA = { arquivo: file.name, importadoEm: Date.now(), ...lida };
-    await setFrotaLm(FROTA);
+    const nova = { arquivo: file.name, importadoEm: Date.now(), ...lida };
+    await setFrotaLm(nova);
+    FROTA = nova;
     renderFrotaLm();
-    toast(`Frota LM importada: ${lida.linhas.length} item(ns).`);
+    toast(`Frota LM importada: ${lida.linhas.length} item(ns), da aba "${lida.aba}".`);
   } catch (err) {
     console.error(err);
     toast("Erro ao ler a planilha da frota: " + err.message, true);
