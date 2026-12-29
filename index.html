@@ -917,10 +917,15 @@ try { if (localStorage.getItem("ctrlTema") === "escuro") { document.getElementBy
           </table>
         </div>
 
-        <div class="section-title">Colaboradores por obra</div>
-        <div class="panel table-wrap">
+        <div class="section-title">Colaboradores por obra
+          <span style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button class="btn btn-ghost btn-sm" data-imp-mo="pdf" data-obra="" title="Todas as obras, com as cores, cada obra em sua folha">🖨 PDF de todas</button>
+            <button class="btn btn-accent btn-sm" data-imp-mo="excel" data-obra="" title="Todas as obras, com as cores, cada obra em sua folha">Excel de todas</button>
+          </span>
+        </div>
+        <div class="panel table-wrap" id="relmo-por-obra-painel">
           <table>
-            <thead><tr><th>Obra</th><th>Ativo</th><th>Fora de operação</th><th>Total</th></tr></thead>
+            <thead><tr><th>Obra</th><th>Ativo</th><th>Fora de operação</th><th>Total</th><th>Imprimir</th></tr></thead>
             <tbody id="relmo-por-obra"></tbody>
           </table>
         </div>
@@ -5296,7 +5301,8 @@ async function exportRelatorioEquipamentosExcel(soObra = null) {
 // Excel do relatório de Mão de Obra, com o mesmo layout do PDF: cabeçalho, grupos por obra, cores da
 // classificação (folha x efetivo), status não-ativo em amarelo e totais. O quadro Folha x Efetivo vai numa 2ª aba.
 // soObra: só uma obra (botão "Planilha" de cada cartão em Por Obra)
-async function exportRelatorioMaoDeObraExcel(soObra = null) {
+// folhaPorObra: cada obra começa em uma folha nova ao imprimir, e entra a aba "Resumo" (Colaboradores por obra)
+async function exportRelatorioMaoDeObraExcel(soObra = null, folhaPorObra = false) {
   if (typeof ExcelJS === "undefined") throw new Error("Biblioteca de Excel não carregou. Verifique a internet e recarregue a página.");
   const dados = await buildRelatorioMaoDeObraData();
   const { pivot, byObra } = dados;
@@ -5367,9 +5373,11 @@ async function exportRelatorioMaoDeObraExcel(soObra = null) {
   });
   headRow.height = 22;
 
+  ws.pageSetup.printTitlesRow = "1:3"; // cabeçalho e logos repetem em toda folha impressa
   let r = 4;
-  listaObras.forEach(obra => {
+  listaObras.forEach((obra, iObra) => {
     const items = byObra[obra];
+    if (folhaPorObra && iObra) ws.getRow(r - 1).addPageBreak();
     mergeRow(r);
     ws.getCell(r, 1).value = obra;
     ws.getCell(r, 1).font = { name: "Arial", size: 10, bold: true };
@@ -5422,9 +5430,25 @@ async function exportRelatorioMaoDeObraExcel(soObra = null) {
   ws.getCell(r, 1).font = { name: "Arial", size: 9, italic: true };
   ws.getCell(r, 1).alignment = { horizontal: "center" };
 
+  if (folhaPorObra) {
+    const wr = wb.addWorksheet("Resumo", { pageSetup: { paperSize: 9, orientation: "portrait", fitToPage: true, fitToWidth: 1, fitToHeight: 0 } });
+    const linhas = resumoImpressaoMo(dados);
+    const total = ["TOTAL", ...[1, 2, 3, 4].map(i => linhas.reduce((s, l) => s + l[i], 0))];
+    [34, 12, 20, 16, 12].forEach((w, i) => { wr.getColumn(i + 1).width = w; });
+    [["OBRA", "ATIVO", "FORA DE OPERAÇÃO", "SÓ NA FOLHA", "TOTAL"], ...linhas, total].forEach((l, k) => l.forEach((v, i) => {
+      const c = wr.getCell(k + 1, i + 1);
+      const cab = k === 0, tot = k === linhas.length + 1;
+      c.value = v;
+      c.font = { name: "Arial", size: 10, bold: cab || tot || i === 4, ...(cab ? { color: { argb: "FFFFFFFF" } } : {}) };
+      if (cab || tot) c.fill = solid(cab ? "0B83B2" : "EDEFF2");
+      c.alignment = { horizontal: i ? "center" : "left", vertical: "middle" };
+      c.border = cellBorder;
+    }));
+  }
+
   // 2ª aba: quadro Folha x Efetivo por obra (o mesmo do topo do PDF); de uma obra só, só a coluna dela
   if (obraKeys.length) {
-  const wp = wb.addWorksheet("Folha x Efetivo");
+  const wp = wb.addWorksheet("Folha x Efetivo", { pageSetup: { paperSize: 9, orientation: "landscape", fitToPage: true, fitToWidth: 1, fitToHeight: 0 } });
   const nomeCurto = o => o.replace(/^OBRA\s*-\s*/i, "");
   const cab = ["Classificação", ...obraKeys.map(nomeCurto), "Total Geral"];
   wp.getColumn(1).width = 22;
@@ -5467,7 +5491,7 @@ async function exportRelatorioMaoDeObraExcel(soObra = null) {
   const a = document.createElement("a");
   a.href = url;
   const slug = soObra ? "-" + slugObra(soObra) : "";
-  a.download = `${soObra ? "efetivo-mao-de-obra" : "relatorio-mao-de-obra"}${slug}-${new Date().toISOString().slice(0, 10)}.xlsx`;
+  a.download = `${soObra ? "efetivo-mao-de-obra" : folhaPorObra ? "efetivo-por-obra" : "relatorio-mao-de-obra"}${slug}-${new Date().toISOString().slice(0, 10)}.xlsx`;
   document.body.appendChild(a);
   a.click();
   a.remove();
@@ -5714,19 +5738,9 @@ function renderRelatorioMaoDeObra() {
   const totalRow = `<tr class="tot"><td data-label="Classificação"><strong>TOTAL</strong></td>${grandTotalPerObra.map((n, i) => `<td data-label="${escapeHtml(obraKeys[i])}"><strong>${n}</strong></td>`).join("")}<td data-label="Total"><strong>${grandTotal}</strong></td></tr>`;
   document.getElementById("relmo-folha-efetivo").innerHTML = bodyRows + totalRow || `<tr><td colspan="${obraKeys.length + 2}" class="empty-state">Sem dados ainda.</td></tr>`;
 
-  const porObra = {};
-  obraKeys.forEach(o => porObra[o] = { ativo: 0, inativo: 0, total: 0 });
-  all.forEach(w => {
-    const k = w.obra || "SEM OBRA";
-    porObra[k] ||= { ativo: 0, inativo: 0, total: 0 };
-    if (statusClass(w.status) === "st-ativo") porObra[k].ativo++;
-    else porObra[k].inativo++;
-    porObra[k].total++;
-  });
-  document.getElementById("relmo-por-obra").innerHTML = Object.entries(porObra)
-    .sort(([a], [b]) => a.localeCompare(b))
-    .map(([obra, c]) => `<tr><td data-label="Obra"><span class="obra-tag">${escapeHtml(obra)}</span></td><td data-label="Ativo">${c.ativo}</td><td data-label="Fora de operação">${c.inativo}</td><td data-label="Total"><strong>${c.total}</strong></td></tr>`)
-    .join("") || `<tr><td colspan="4" class="empty-state">Sem dados ainda.</td></tr>`;
+  document.getElementById("relmo-por-obra").innerHTML = contagemMoPorObra(obraKeys)
+    .map(([obra, c]) => `<tr><td data-label="Obra"><span class="obra-tag">${escapeHtml(obra)}</span></td><td data-label="Ativo">${c.ativo}</td><td data-label="Fora de operação">${c.inativo}</td><td data-label="Total"><strong>${c.total}</strong></td><td data-label="Imprimir"><span style="display:inline-flex;gap:6px;"><button class="btn btn-ghost btn-sm" data-imp-mo="pdf" data-obra="${escapeHtml(obra)}" title="Relatório em PDF só desta obra, com as cores">PDF</button><button class="btn btn-ghost btn-sm" data-imp-mo="excel" data-obra="${escapeHtml(obra)}" title="Relatório em Excel só desta obra, com as cores">Excel</button></span></td></tr>`)
+    .join("") || `<tr><td colspan="5" class="empty-state">Sem dados ainda.</td></tr>`;
 }
 
 /* -------------------------------------------------------------------------
@@ -5778,9 +5792,32 @@ async function buildRelatorioMaoDeObraData() {
   return { obraKeys, pivot, byObra, listaObras };
 }
 
-async function gerarRelatorioMaoDeObraPDF() {
-  const { obraKeys, pivot, byObra, listaObras } = await buildRelatorioMaoDeObraData();
+// Contagem da tabela "Colaboradores por obra" (só o efetivo): [[obra, {ativo, inativo, total}], ...] em ordem alfabética.
+function contagemMoPorObra(obraKeys) {
+  const porObra = {};
+  obraKeys.forEach(o => porObra[o] = { ativo: 0, inativo: 0, total: 0 });
+  STATE.colaboradores.forEach(w => {
+    const k = w.obra || "SEM OBRA";
+    porObra[k] ||= { ativo: 0, inativo: 0, total: 0 };
+    if (statusClass(w.status) === "st-ativo") porObra[k].ativo++;
+    else porObra[k].inativo++;
+    porObra[k].total++;
+  });
+  return Object.entries(porObra).sort(([a], [b]) => a.localeCompare(b));
+}
 
+// Resumo da impressão: a contagem da tela + quem está só na folha (não está no efetivo, mas sai no relatório).
+function resumoImpressaoMo({ obraKeys, byObra }) {
+  const cont = Object.fromEntries(contagemMoPorObra(obraKeys));
+  Object.keys(byObra).forEach(o => cont[o] ||= { ativo: 0, inativo: 0, total: 0 });
+  return Object.entries(cont).sort(([a], [b]) => a.localeCompare(b)).map(([obra, c]) => {
+    const soFolha = (byObra[obra] || []).filter(w => !w.id).length;
+    return [obra, c.ativo, c.inativo, soFolha, c.total + soFolha];
+  }).filter(l => l[4]);
+}
+
+// Linhas de uma obra no relatório (PDF), com as cores da classificação e do status.
+function linhasObraMoHtml(obra, lista) {
   const statusColor = (s) => {
     const cls = statusClass(s);
     if (cls === "st-ativo") return "color:#0B83B2;font-weight:700;";
@@ -5793,8 +5830,7 @@ async function gerarRelatorioMaoDeObraPDF() {
   const statusAlerta = (s) => !!(s || "").trim() && statusClass(s) !== "st-ativo" && s !== "SÓ NA FOLHA";
 
   let tableRows = "";
-  listaObras.forEach(obra => {
-    const items = byObra[obra].slice().sort((a, b) => (a.funcao || "").localeCompare(b.funcao || ""));
+    const items = lista.slice().sort((a, b) => (a.funcao || "").localeCompare(b.funcao || ""));
     tableRows += `<tr class="grp"><td colspan="6">${escapeHtml(obra)}</td></tr>`;
     items.forEach(w => {
       const c = w._classif;
@@ -5811,7 +5847,94 @@ async function gerarRelatorioMaoDeObraPDF() {
     const chip = (label, n) => n ? ` &nbsp; <span style="background:${CLASSIF_COLORS[label]};padding:1px 6px;"><strong>${n} ${label.toLowerCase()}</strong></span>` : "";
     const qtd = label => items.filter(w => w._classif === label).length;
     tableRows += `<tr class="tot"><td colspan="5"><strong>TOTAL DE COLABORADORES</strong>${chip("FOLHA DIFERENTE", qtd("FOLHA DIFERENTE"))}${chip("APENAS FOLHA", qtd("APENAS FOLHA"))}</td><td><strong>${items.length}</strong></td></tr>`;
-  });
+  return tableRows;
+}
+
+// Impressão de "Colaboradores por obra": cada obra em sua folha, com as mesmas cores do relatório geral.
+// soObra: só uma obra; sem ela, saem todas, com o resumo na primeira folha.
+async function imprimirMaoDeObraPorObra(soObra = null) {
+  const dados = await buildRelatorioMaoDeObraData();
+  const { byObra } = dados;
+  if (!dataCompatCarregada) await carregarDataCompat();
+  const dataCompat = dataCompatibilizacao ? dataCompatibilizacao.split("-").reverse().join("/") : "";
+  const hoje = new Date().toLocaleDateString("pt-BR");
+  const logo = f => new URL(f, location.href).href;
+  const cabecalho = titulo => `<div class="header"><img src="${logo("logo-lm.png")}" alt="LM">
+    <div class="title">${escapeHtml(titulo)}<small>Gerado em ${hoje}</small></div><img src="${logo("logo-pdca.png")}" alt="PDCA"></div>`;
+  const rodape = `<div class="rodape">${dataCompat ? `Última compatibilização com a relação do RH: <strong>${dataCompat}</strong>` : "Data da última compatibilização não informada"}</div>`;
+  const cor = (hex, txt) => `<span class="cor"><i style="background:${hex}"></i>${txt}</span>`;
+  const legenda = `<div class="legenda">${cor(CLASSIF_COLORS["FOLHA DIFERENTE"], "Folha diferente")}${cor(CLASSIF_COLORS["APENAS FOLHA"], "Apenas folha")}${cor(CLASSIF_COLORS["APENAS EFETIVO"], "Apenas efetivo")}${cor("#FFEB3B", "Status diferente de ativo")}</div>`;
+
+  const folhas = [];
+  if (!soObra) {
+    const linhas = resumoImpressaoMo(dados);
+    const soma = i => linhas.reduce((s, l) => s + l[i], 0);
+    folhas.push(`${cabecalho("COLABORADORES POR OBRA")}
+      <table class="resumo"><thead><tr><th>Obra</th><th>Ativo</th><th>Fora de operação</th><th>Só na folha</th><th>Total</th></tr></thead>
+      <tbody>${linhas.map(l => `<tr><td>${escapeHtml(l[0])}</td>${l.slice(1).map(n => `<td>${n}</td>`).join("")}</tr>`).join("")}
+      <tr class="tot"><td>TOTAL</td>${[1, 2, 3, 4].map(i => `<td>${soma(i)}</td>`).join("")}</tr></tbody></table>${rodape}`);
+  }
+  (soObra ? [soObra] : dados.listaObras).forEach(obra => folhas.push(`${cabecalho(`EFETIVO DE MÃO DE OBRA — ${obra.toUpperCase()}`)}${legenda}${rodape}
+    <table><colgroup><col style="width:17%"><col style="width:25%"><col style="width:13%"><col style="width:11%"><col style="width:17%"><col style="width:17%"></colgroup>
+      <thead><tr><th>Função</th><th>Nome</th><th>Fornecedor</th><th>Status</th><th>Centro de custo</th><th>Observação</th></tr></thead>
+      <tbody>${linhasObraMoHtml(obra, byObra[obra] || [])}</tbody></table>`));
+
+  const html = `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>${escapeHtml(soObra ? `Efetivo ${soObra}` : "Efetivo por obra")}</title>
+<style>
+  *{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact;}
+  body{font-family:Arial,Helvetica,sans-serif;font-size:11px;color:#111;margin:0;padding:10px;}
+  .folha{margin-bottom:30px;}
+  .folha + .folha{break-before:page;page-break-before:always;}
+  .header{display:flex;align-items:center;gap:14px;border:2px solid #111;padding:10px 14px;margin-bottom:8px;}
+  .header img{width:52px;flex-shrink:0;}
+  .header .title{font-size:15px;font-weight:800;text-align:center;flex:1;}
+  .header small{display:block;font-size:10px;font-weight:400;margin-top:4px;}
+  table{width:100%;border-collapse:collapse;table-layout:fixed;}
+  th,td{border:1px solid #999;padding:4px 5px;font-size:10px;text-align:left;overflow-wrap:break-word;line-height:1.3;}
+  thead{display:table-header-group;}
+  th{background:#0B83B2;color:#fff;text-transform:uppercase;font-size:9.5px;}
+  tr{page-break-inside:avoid;}
+  tr.grp{page-break-after:avoid;}
+  tr.grp td{background:#DCEEF6;font-weight:800;text-align:center;}
+  tr.tot td{background:#EDEFF2;font-weight:700;}
+  .resumo th,.resumo td{font-size:12px;padding:7px 8px;text-align:center;}
+  .resumo th:first-child,.resumo td:first-child{text-align:left;width:40%;}
+  .legenda{display:flex;flex-wrap:wrap;gap:6px 16px;justify-content:center;margin-bottom:5px;font-size:10px;}
+  .cor{display:inline-flex;align-items:center;gap:5px;}
+  .cor i{width:14px;height:11px;border:1px solid #999;}
+  .rodape{margin:5px 0 7px;font-size:9.5px;text-align:center;}
+  .legenda,.rodape{page-break-inside:avoid;}
+  @media print{ .no-print{display:none;} body{padding:0;} .folha{margin:0;padding:0 1px;} @page{size:A4 portrait;margin:10mm;} }
+</style></head><body>
+  ${folhas.map(f => `<div class="folha">${f}</div>`).join("")}
+  <button class="no-print" onclick="window.print()" style="padding:10px 16px;font-size:13px;cursor:pointer;">Imprimir / Salvar PDF</button>
+</body></html>`;
+
+  const win = window.open("", "_blank");
+  if (!win) { toast("Seu navegador bloqueou a janela do relatório. Permita pop-ups para este site.", true); return; }
+  win.document.open();
+  win.document.write(html);
+  win.document.close();
+  const prontas = Promise.all([...win.document.images].map(i => i.complete ? 0 : new Promise(ok => { i.onload = i.onerror = ok; })));
+  Promise.race([prontas, new Promise(ok => setTimeout(ok, 5000))]).then(() => setTimeout(() => { win.focus(); win.print(); }, 200));
+}
+
+document.getElementById("relatorio-view-maodeobra").addEventListener("click", async e => {
+  const b = e.target.closest("[data-imp-mo]");
+  if (!b) return;
+  const obra = b.dataset.obra || null;
+  b.disabled = true;
+  try {
+    if (obra && !((await buildRelatorioMaoDeObraData()).byObra[obra] || []).length) toast(`Não há ninguém em ${obra} para imprimir.`, true);
+    else if (b.dataset.impMo === "pdf") await imprimirMaoDeObraPorObra(obra);
+    else await exportRelatorioMaoDeObraExcel(obra, !obra);
+  } catch (err) { console.error(err); toast("Erro ao gerar o relatório: " + err.message, true); }
+  finally { b.disabled = false; }
+});
+
+async function gerarRelatorioMaoDeObraPDF() {
+  const { obraKeys, pivot, byObra, listaObras } = await buildRelatorioMaoDeObraData();
+  const tableRows = listaObras.map(obra => linhasObraMoHtml(obra, byObra[obra])).join("");
 
   const nomeCurto = o => o.replace(/^OBRA\s*-\s*/i, ""); // "OBRA - CONTAGEM" -> "CONTAGEM": cabe melhor nas colunas estreitas
   const pivotHead = `<th></th>${obraKeys.map(o => `<th>${escapeHtml(nomeCurto(o))}</th>`).join("")}<th class="gap"></th><th></th><th>Total Geral</th>`;
