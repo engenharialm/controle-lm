@@ -5406,8 +5406,7 @@ async function exportRelatorioMaoDeObraExcel(soObra = null, folhaPorObra = false
       else if (w.status) sc.font = { name: "Arial", size: 10, bold: true, color: { argb: argb(statusFonte(w.status)) } };
       r++;
     });
-    const qtd = label => items.filter(w => w._classif === label).length;
-    const extras = [["FOLHA DIFERENTE", qtd("FOLHA DIFERENTE")], ["APENAS FOLHA", qtd("APENAS FOLHA")]].filter(([, n]) => n).map(([l, n]) => `${n} ${l.toLowerCase()}`);
+    const extras = contagemClassif(items).map(([, txt]) => txt);
     ws.mergeCells(r, 1, r, NCOL - 1);
     ws.getCell(r, 1).value = "TOTAL DE COLABORADORES" + (extras.length ? "   ·   " + extras.join("   ·   ") : "");
     ws.getCell(r, NCOL).value = items.length;
@@ -5416,7 +5415,7 @@ async function exportRelatorioMaoDeObraExcel(soObra = null, folhaPorObra = false
       cell.font = { name: "Arial", size: 10, bold: true };
       cell.fill = solid("EDEFF2");
       cell.border = cellBorder;
-      cell.alignment = { horizontal: c === NCOL ? "center" : "left", vertical: "middle" };
+      cell.alignment = { horizontal: c === NCOL ? "center" : "left", vertical: "middle", shrinkToFit: c < NCOL };
     }
     r++;
   });
@@ -5792,6 +5791,12 @@ async function buildRelatorioMaoDeObraData() {
   return { obraKeys, pivot, byObra, listaObras };
 }
 
+// Rodapé de cada obra no relatório (PDF e Excel): [[classificação, texto], ...] de todos os grupos que têm alguém.
+function contagemClassif(items) {
+  return CLASSIF_LABELS.map(l => [l, items.filter(w => w._classif === l).length]).filter(([, n]) => n)
+    .map(([l, n]) => [l, `${n} ${l.toLowerCase().replace("pj", "PJ")}`]);
+}
+
 // Contagem da tabela "Colaboradores por obra" (só o efetivo): [[obra, {ativo, inativo, total}], ...] em ordem alfabética.
 function contagemMoPorObra(obraKeys) {
   const porObra = {};
@@ -5844,9 +5849,8 @@ function linhasObraMoHtml(obra, lista) {
         <td style="${bg}">${obsRelatorio(w, c)}${w._obsFolha && !(w.obs || "").includes(w._obsFolha) ? `${obsRelatorio(w, c) ? " · " : ""}${escapeHtml(w._obsFolha)}` : ""}</td>
       </tr>`;
     });
-    const chip = (label, n) => n ? ` &nbsp; <span style="background:${CLASSIF_COLORS[label]};padding:1px 6px;"><strong>${n} ${label.toLowerCase()}</strong></span>` : "";
-    const qtd = label => items.filter(w => w._classif === label).length;
-    tableRows += `<tr class="tot"><td colspan="5"><strong>TOTAL DE COLABORADORES</strong>${chip("FOLHA DIFERENTE", qtd("FOLHA DIFERENTE"))}${chip("APENAS FOLHA", qtd("APENAS FOLHA"))}</td><td><strong>${items.length}</strong></td></tr>`;
+    const chips = contagemClassif(items).map(([l, txt]) => ` <span style="background:${CLASSIF_COLORS[l]};padding:1px 6px;margin-left:6px;white-space:nowrap;display:inline-block;"><strong>${txt}</strong></span>`).join("");
+    tableRows += `<tr class="tot"><td colspan="5"><strong>TOTAL DE COLABORADORES</strong>${chips}</td><td><strong>${items.length}</strong></td></tr>`;
   return tableRows;
 }
 
